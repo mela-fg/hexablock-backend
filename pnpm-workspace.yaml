@@ -1,0 +1,4 @@
+# Permit only the known esbuild postinstall required by Vitest / tsx.
+# pnpm 11 blocks dependency build scripts unless explicitly approved.
+allowBuilds:
+  esbuild: true
