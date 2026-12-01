@@ -1,0 +1,13 @@
+flowchart TB
+  subgraph CLIENT["Flutter / Dart — HexaBlock Frontend"]
+    UI["Pantallas / MVVM"] --> UC["Casos de uso"]
+    UC --> D["GameEngine genérico + 4 reglas"]
+    UC --> P["Puertos de almacenamiento / API"]
+    A["Adaptadores HTTP/local"] -. implementan .-> P
+  end
+  subgraph SERVER["Node.js / TypeScript — HexaBlock Backend"]
+    HTTP["Controladores Express"] --> USE["Casos de uso REST"]
+    USE --> PORT["Puertos de repositorio"]
+    REPO["Prisma/PostgreSQL (futuro)"] -. implementa .-> PORT
+  end
+  A -->|"HTTPS + JSON + JWT (futuro)"| HTTP

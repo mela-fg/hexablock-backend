@@ -1,0 +1,88 @@
+classDiagram
+direction TB
+%% Diseño objetivo, no representa codigo implementado
+class User {
+  +id : String
+  +email : String
+  +passwordHash : String
+}
+class ProgressRecord {
+  +userId : String
+  +gameId : String
+  +bestScore : int
+}
+class LevelRecord {
+  +gameId : String
+  +levelId : String
+  +definition : Map
+}
+class ScoreRecord {
+  +userId : String
+  +gameId : String
+  +levelId : String
+  +score : int
+}
+class RegisterUserUseCase {
+  +execute(email,password) User
+}
+class LoginUseCase {
+  +execute(email,password) Token
+}
+class UpsertProgressUseCase {
+  +execute(record) ProgressRecord
+}
+class GetLeaderboardUseCase {
+  +execute(gameId,levelId) List
+}
+class GetLevelUseCase {
+  +execute(gameId,levelId) LevelRecord
+}
+class IUserRepository {
+  <<interface>>
+  +save(user) User
+  +findByEmail(email) User
+}
+class IProgressRepository {
+  <<interface>>
+  +upsert(record) ProgressRecord
+}
+class IScoreRepository {
+  <<interface>>
+  +query(gameId,levelId) List
+}
+class ILevelRepository {
+  <<interface>>
+  +get(gameId,levelId) LevelRecord
+}
+class AuthController
+class ProgressController
+class RankingController
+class LevelController
+class PostgresUserRepository
+class PostgresProgressRepository
+class PostgresScoreRepository
+class PostgresLevelRepository
+class PrismaDriver
+class ExpressServer
+RegisterUserUseCase --> IUserRepository
+LoginUseCase --> IUserRepository
+UpsertProgressUseCase --> IProgressRepository
+GetLeaderboardUseCase --> IScoreRepository
+GetLevelUseCase --> ILevelRepository
+AuthController --> RegisterUserUseCase
+AuthController --> LoginUseCase
+ProgressController --> UpsertProgressUseCase
+RankingController --> GetLeaderboardUseCase
+LevelController --> GetLevelUseCase
+IUserRepository <|.. PostgresUserRepository
+IProgressRepository <|.. PostgresProgressRepository
+IScoreRepository <|.. PostgresScoreRepository
+ILevelRepository <|.. PostgresLevelRepository
+PostgresUserRepository --> PrismaDriver
+PostgresProgressRepository --> PrismaDriver
+PostgresScoreRepository --> PrismaDriver
+PostgresLevelRepository --> PrismaDriver
+ExpressServer --> AuthController
+ExpressServer --> ProgressController
+ExpressServer --> RankingController
+ExpressServer --> LevelController
