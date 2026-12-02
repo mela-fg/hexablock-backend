@@ -1,13 +1,47 @@
 flowchart TB
-  subgraph CLIENT["Flutter / Dart — HexaBlock Frontend"]
-    UI["Pantallas / MVVM"] --> UC["Casos de uso"]
-    UC --> D["GameEngine genérico + 4 reglas"]
-    UC --> P["Puertos de almacenamiento / API"]
-    A["Adaptadores HTTP/local"] -. implementan .-> P
-  end
-  subgraph SERVER["Node.js / TypeScript — HexaBlock Backend"]
-    HTTP["Controladores Express"] --> USE["Casos de uso REST"]
-    USE --> PORT["Puertos de repositorio"]
-    REPO["Prisma/PostgreSQL (futuro)"] -. implementa .-> PORT
-  end
-  A -->|"HTTPS + JSON + JWT (futuro)"| HTTP
+
+%% End-to-End Integration Architecture: Flutter Client + REST API Backend
+
+subgraph CLIENT["Flutter / Dart — HexaBlock Frontend"]
+  direction TB
+  UI["Flutter UI &amp; Riverpod ViewModels (Layer 3/4)"]
+  AOP_C["TracingUseCaseDecorator — SOLID AOP (Layer 3)"]
+  UC_C["Generic Use Cases + CommandHistory (Layer 2)"]
+  DOM_C["HexBoard&lt;TCell&gt;, GameEngine, 4 Variant Rules + Factories (Layer 1)"]
+  PORTS_C["Client Ports: IAuthGateway, IProgressSyncGateway, ILeaderboardGateway, ILevelRepository, IProgressRepository"]
+  AD_C["HTTP API Adapters + Local Storage Adapter (Layer 3/4)"]
+
+  UI --> AOP_C
+  AOP_C --> UC_C
+  UC_C --> DOM_C
+  UC_C --> PORTS_C
+  AD_C -. "implements" .-> PORTS_C
+end
+
+subgraph SERVER["Node.js / TypeScript — HexaBlock Backend"]
+  direction TB
+  EXP_S["Express 5 REST + AuthMiddleware + Swagger /docs (Layer 3/4)"]
+  AOP_S["LoggingUseCaseDecorator — SOLID AOP (Layer 3)"]
+  UC_S["Use Cases: Auth, Progress, Leaderboard, Levels (Layer 2)"]
+  DOM_S["Domain Models: GameId, User, ProgressRecord, ScoreRecord, LevelRecord (Layer 1)"]
+  PORTS_S["Server Ports: IUser/Progress/Score/Level Repositories, IPasswordHasher, ITokenProvider"]
+  INF_S["Prisma / PostgreSQL + JWT + Hasher (Layer 4)"]
+
+  EXP_S --> AOP_S
+  AOP_S --> UC_S
+  UC_S --> DOM_S
+  UC_S --> PORTS_S
+  INF_S -. "implements" .-> PORTS_S
+end
+
+AD_C -->|"HTTPS + JSON + Bearer JWT\nPOST /auth/register, POST /auth/login\nGET/PUT /progress, POST/GET /leaderboard\nGET/POST/PUT /levels, GET /health"| EXP_S
+
+classDef domainStyle fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+classDef appStyle fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+classDef adapterStyle fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+classDef infraStyle fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+
+class DOM_C,DOM_S domainStyle
+class UC_C,PORTS_C,UC_S,PORTS_S appStyle
+class UI,AOP_C,AOP_S,EXP_S adapterStyle
+class AD_C,INF_S infraStyle

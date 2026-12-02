@@ -1,0 +1,54 @@
+flowchart TB
+
+%% Backend Clean Architecture (Strict Inward Dependency Rule)
+
+subgraph L4["Layer 4: Frameworks &amp; Infrastructure (Express / Prisma / JWT / OpenAPI)"]
+  direction LR
+  EXP["ExpressServer + /health (Implemented) + /docs OpenAPI (Planned)"]
+  PG["PrismaDriver + PostgreSQL Repositories"]
+  SEC["BcryptPasswordHasher + JwtTokenProvider"]
+end
+
+subgraph L3["Layer 3: Interface Adapters &amp; SOLID AOP"]
+  direction LR
+  CTRL["Controllers: Auth, Progress, Ranking, Level"]
+  VAL["DtoValidator (Zod) + AuthMiddleware"]
+  AOP["LoggingUseCaseDecorator (AOP via IUseCase)"]
+end
+
+subgraph L2["Layer 2: Application (Use Cases &amp; Output Ports)"]
+  direction LR
+  UC["RegisterUser, Login, GetProgress, UpsertProgress, SubmitScore, GetLeaderboard, ListLevels, GetLevel, UpsertLevel"]
+  PORTS["Ports: IUseCase, IUserRepository, IProgressRepository, IScoreRepository, ILevelRepository, IPasswordHasher, ITokenProvider"]
+end
+
+subgraph L1["Layer 1: Domain / Entities (Pure TypeScript)"]
+  direction LR
+  ENT["GameId, User, ProgressRecord (bestScore, completedLevels, starsByLevel), LevelRecord, ScoreRecord"]
+end
+
+subgraph LEGEND["Clean Architecture Color Legend"]
+  direction LR
+  LG4["Layer 4: Infrastructure"]
+  LG3["Layer 3: Interface Adapters &amp; AOP"]
+  LG2["Layer 2: Application &amp; Ports"]
+  LG1["Layer 1: Domain"]
+end
+
+L4 -->|"depends inward on"| L3
+CTRL -->|"invokes"| AOP
+AOP -->|"decorates"| UC
+PG -. "implements" .-> PORTS
+SEC -. "implements" .-> PORTS
+L3 -->|"depends inward on"| L2
+L2 -->|"depends inward on"| L1
+
+classDef l4Style fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+classDef l3Style fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+classDef l2Style fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+classDef l1Style fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+
+class EXP,PG,SEC,LG4 l4Style
+class CTRL,VAL,AOP,LG3 l3Style
+class UC,PORTS,LG2 l2Style
+class ENT,LG1 l1Style

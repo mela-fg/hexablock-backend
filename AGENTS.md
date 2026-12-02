@@ -1,0 +1,22 @@
+# HexaBlock Backend — Node.js / TypeScript API Agent Guidelines
+
+Stack: **Node.js 22+**, **TypeScript (ESM)**, **Express 5**, **pnpm**, **Zod**, **Vitest**, **Supertest** (planned: Prisma + PostgreSQL, JWT, bcrypt/argon2, Swagger/OpenAPI).
+
+## Layer Structure (`src/`)
+1. `src/domain/`: Entities and domain contracts (`GameId`, `User`, `ProgressRecord`, `LevelRecord`, `ScoreRecord`) with zero Express or Prisma imports.
+2. `src/application/`: Use cases implementing `IUseCase<TReq, TRes>` (`RegisterUserUseCase`, `LoginUseCase`, `GetProgressUseCase`, `UpsertProgressUseCase`, `SubmitScoreUseCase`, `GetLeaderboardUseCase`, `ListLevelsUseCase`, `GetLevelUseCase`, `UpsertLevelUseCase`) and ports (`IUserRepository`, `IProgressRepository`, `IScoreRepository`, `ILevelRepository`, `IPasswordHasher`, `ITokenProvider`).
+3. `src/adapters/`: Express REST controllers, Zod DTO validators, mappers, auth middleware, and SOLID-based AOP decorators (`LoggingUseCaseDecorator<TReq, TRes>`).
+4. `src/infrastructure/`: Express server bootstrap, Prisma/PostgreSQL repositories, JWT/hash providers, OpenAPI/Swagger setup. `src/app.ts` serves as the composition root.
+
+## API & Domain Rules
+- **No Game Rules on Backend:** Game mechanics live in the Flutter engine. The backend stores/validates users, progress, leaderboards, and generic JSON level definitions.
+- **Mandatory `gameId` Dimension:** Progress, leaderboard queries, and levels are strictly scoped by `gameId` (`hexa-lines`, `hexa-fit`, `hexa-sort`, `hexa-merge`).
+- **Generic Level Schema:** One unified `LevelRecord` envelope with variant-specific `definition` JSON payload, supporting `GET /levels?gameId=...`, `GET /levels/:id`, and `POST/PUT /levels`.
+- **Progress & Scores:** `ProgressRecord` must track `bestScore`, `completedLevels`, and `starsByLevel`; leaderboard supports both reading (`GET /leaderboard`) and submitting (`POST /leaderboard`).
+- **Response Envelope & Security:** Keep consistent JSON responses (`{ success, data, message }`), proper HTTP error codes, `helmet`, `cors`, JWT protection on user routes, and Swagger/OpenAPI docs (`/docs`).
+
+## Required Verification Commands
+Run before opening or merging any PR:
+- `pnpm typecheck`
+- `pnpm test` (Vitest + Supertest, naming `should_[expected]_when_[condition]` + AAA)
+- `pnpm build`

@@ -1,88 +1,306 @@
 classDiagram
 direction TB
-%% Diseño objetivo, no representa codigo implementado
+
+%% Backend Clean Architecture (Domain, Application, Interface Adapters, Infrastructure)
+
+class GameId {
+  <<enumeration>>
+  hexaLines
+  hexaFit
+  hexaSort
+  hexaMerge
+}
+
 class User {
+  <<Domain / Layer 1>>
   +id : String
   +email : String
   +passwordHash : String
+  +createdAt : DateTime
 }
+
 class ProgressRecord {
+  <<Domain / Layer 1>>
   +userId : String
-  +gameId : String
+  +gameId : GameId
   +bestScore : int
+  +completedLevels : List~String~
+  +starsByLevel : Map~String, int~
+  +updatedAt : DateTime
 }
+
 class LevelRecord {
-  +gameId : String
+  <<Domain / Layer 1>>
+  +gameId : GameId
   +levelId : String
-  +definition : Map
+  +version : int
+  +definition : Map~String, Object~
 }
+
 class ScoreRecord {
+  <<Domain / Layer 1>>
+  +id : String
   +userId : String
-  +gameId : String
-  +levelId : String
+  +gameId : GameId
+  +levelId : String?
   +score : int
+  +achievedAt : DateTime
 }
+
+class IUseCase~TRequest, TResponse~ {
+  <<Application / Layer 2>>
+  +execute(request: TRequest) Promise~TResponse~
+}
+
 class RegisterUserUseCase {
-  +execute(email,password) User
+  <<Application / Layer 2>>
+  -users : IUserRepository
+  -hasher : IPasswordHasher
+  -tokens : ITokenProvider
+  +execute(request: AuthRequest) Promise~AuthResponse~
 }
+
 class LoginUseCase {
-  +execute(email,password) Token
+  <<Application / Layer 2>>
+  -users : IUserRepository
+  -hasher : IPasswordHasher
+  -tokens : ITokenProvider
+  +execute(request: AuthRequest) Promise~AuthResponse~
 }
+
+class GetProgressUseCase {
+  <<Application / Layer 2>>
+  -progress : IProgressRepository
+  +execute(query: ProgressQuery) Promise~ProgressRecord?~
+}
+
 class UpsertProgressUseCase {
-  +execute(record) ProgressRecord
+  <<Application / Layer 2>>
+  -progress : IProgressRepository
+  +execute(record: ProgressRecord) Promise~ProgressRecord~
 }
+
+class SubmitScoreUseCase {
+  <<Application / Layer 2>>
+  -scores : IScoreRepository
+  +execute(record: ScoreRecord) Promise~ScoreRecord~
+}
+
 class GetLeaderboardUseCase {
-  +execute(gameId,levelId) List
+  <<Application / Layer 2>>
+  -scores : IScoreRepository
+  +execute(query: LeaderboardQuery) Promise~List~ScoreRecord~~
 }
+
+class ListLevelsUseCase {
+  <<Application / Layer 2>>
+  -levels : ILevelRepository
+  +execute(gameId: GameId) Promise~List~LevelRecord~~
+}
+
 class GetLevelUseCase {
-  +execute(gameId,levelId) LevelRecord
+  <<Application / Layer 2>>
+  -levels : ILevelRepository
+  +execute(query: LevelQuery) Promise~LevelRecord~
 }
+
+class UpsertLevelUseCase {
+  <<Application / Layer 2>>
+  -levels : ILevelRepository
+  +execute(record: LevelRecord) Promise~LevelRecord~
+}
+
 class IUserRepository {
-  <<interface>>
-  +save(user) User
-  +findByEmail(email) User
+  <<port - Layer 2>>
+  +save(user: User) Promise~User~
+  +findByEmail(email: String) Promise~User?~
 }
+
 class IProgressRepository {
-  <<interface>>
-  +upsert(record) ProgressRecord
+  <<port - Layer 2>>
+  +findByUser(userId: String, gameId: GameId) Promise~ProgressRecord?~
+  +upsert(record: ProgressRecord) Promise~ProgressRecord~
 }
+
 class IScoreRepository {
-  <<interface>>
-  +query(gameId,levelId) List
+  <<port - Layer 2>>
+  +save(record: ScoreRecord) Promise~ScoreRecord~
+  +query(gameId: GameId, levelId: String?) Promise~List~ScoreRecord~~
 }
+
 class ILevelRepository {
-  <<interface>>
-  +get(gameId,levelId) LevelRecord
+  <<port - Layer 2>>
+  +listByGame(gameId: GameId) Promise~List~LevelRecord~~
+  +get(gameId: GameId, levelId: String) Promise~LevelRecord?~
+  +upsert(record: LevelRecord) Promise~LevelRecord~
 }
-class AuthController
-class ProgressController
-class RankingController
-class LevelController
-class PostgresUserRepository
-class PostgresProgressRepository
-class PostgresScoreRepository
-class PostgresLevelRepository
-class PrismaDriver
-class ExpressServer
+
+class IPasswordHasher {
+  <<port - Layer 2>>
+  +hash(plain: String) Promise~String~
+  +verify(plain: String, hashed: String) Promise~bool~
+}
+
+class ITokenProvider {
+  <<port - Layer 2>>
+  +sign(payload: TokenPayload) String
+  +verify(token: String) TokenPayload
+}
+
+class LoggingUseCaseDecorator~TRequest, TResponse~ {
+  <<AOP Decorator / Layer 3>>
+  -inner : IUseCase~TRequest, TResponse~
+  +execute(request: TRequest) Promise~TResponse~
+}
+
+class AuthMiddleware {
+  <<Adapter / Layer 3>>
+  -tokens : ITokenProvider
+  +requireJwt(req, res, next) void
+}
+
+class DtoValidator {
+  <<Adapter / Layer 3>>
+  +validate(schema, payload) Object
+}
+
+class AuthController {
+  <<Adapter / Layer 3>>
+  +register(req, res) Promise~void~
+  +login(req, res) Promise~void~
+}
+
+class ProgressController {
+  <<Adapter / Layer 3>>
+  +getProgress(req, res) Promise~void~
+  +upsertProgress(req, res) Promise~void~
+}
+
+class RankingController {
+  <<Adapter / Layer 3>>
+  +submitScore(req, res) Promise~void~
+  +getLeaderboard(req, res) Promise~void~
+}
+
+class LevelController {
+  <<Adapter / Layer 3>>
+  +listLevels(req, res) Promise~void~
+  +getLevel(req, res) Promise~void~
+  +upsertLevel(req, res) Promise~void~
+}
+
+class PostgresUserRepository {
+  <<Infrastructure / Layer 4>>
+}
+
+class PostgresProgressRepository {
+  <<Infrastructure / Layer 4>>
+}
+
+class PostgresScoreRepository {
+  <<Infrastructure / Layer 4>>
+}
+
+class PostgresLevelRepository {
+  <<Infrastructure / Layer 4>>
+}
+
+class BcryptPasswordHasher {
+  <<Infrastructure / Layer 4>>
+}
+
+class JwtTokenProvider {
+  <<Infrastructure / Layer 4>>
+}
+
+class PrismaDriver {
+  <<Infrastructure / Layer 4>>
+}
+
+class OpenApiDocsRouter {
+  <<Infrastructure / Layer 4>>
+}
+
+class ExpressServer {
+  <<Infrastructure / Layer 4>>
+}
+
+class BackendLegend {
+  <<Legend>>
+  Green = Layer 1 Domain
+  Amber = Layer 2 Application & Ports
+  Purple = Layer 3 Adapters & AOP
+  Rose = Layer 4 Infrastructure
+}
+
+ProgressRecord --> GameId
+LevelRecord --> GameId
+ScoreRecord --> GameId
+
+IUseCase <|.. RegisterUserUseCase
+IUseCase <|.. LoginUseCase
+IUseCase <|.. GetProgressUseCase
+IUseCase <|.. UpsertProgressUseCase
+IUseCase <|.. SubmitScoreUseCase
+IUseCase <|.. GetLeaderboardUseCase
+IUseCase <|.. ListLevelsUseCase
+IUseCase <|.. GetLevelUseCase
+IUseCase <|.. UpsertLevelUseCase
+
+IUseCase <|.. LoggingUseCaseDecorator
+LoggingUseCaseDecorator o--> IUseCase : decorates
+
 RegisterUserUseCase --> IUserRepository
+RegisterUserUseCase --> IPasswordHasher
+RegisterUserUseCase --> ITokenProvider
 LoginUseCase --> IUserRepository
+LoginUseCase --> IPasswordHasher
+LoginUseCase --> ITokenProvider
+GetProgressUseCase --> IProgressRepository
 UpsertProgressUseCase --> IProgressRepository
+SubmitScoreUseCase --> IScoreRepository
 GetLeaderboardUseCase --> IScoreRepository
+ListLevelsUseCase --> ILevelRepository
 GetLevelUseCase --> ILevelRepository
-AuthController --> RegisterUserUseCase
-AuthController --> LoginUseCase
-ProgressController --> UpsertProgressUseCase
-RankingController --> GetLeaderboardUseCase
-LevelController --> GetLevelUseCase
+UpsertLevelUseCase --> ILevelRepository
+
+AuthController --> IUseCase
+ProgressController --> IUseCase
+RankingController --> IUseCase
+LevelController --> IUseCase
+AuthController ..> DtoValidator
+ProgressController ..> DtoValidator
+RankingController ..> DtoValidator
+LevelController ..> DtoValidator
+AuthMiddleware --> ITokenProvider
+
 IUserRepository <|.. PostgresUserRepository
 IProgressRepository <|.. PostgresProgressRepository
 IScoreRepository <|.. PostgresScoreRepository
 ILevelRepository <|.. PostgresLevelRepository
+IPasswordHasher <|.. BcryptPasswordHasher
+ITokenProvider <|.. JwtTokenProvider
+
 PostgresUserRepository --> PrismaDriver
 PostgresProgressRepository --> PrismaDriver
 PostgresScoreRepository --> PrismaDriver
 PostgresLevelRepository --> PrismaDriver
+
+ExpressServer --> AuthMiddleware
 ExpressServer --> AuthController
 ExpressServer --> ProgressController
 ExpressServer --> RankingController
 ExpressServer --> LevelController
+ExpressServer --> OpenApiDocsRouter
+
+classDef l1Style fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+classDef l2Style fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+classDef l3Style fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+classDef l4Style fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+classDef legendStyle fill:#f3f3f3,stroke:#666666,stroke-dasharray:4 4,color:#333333
+
+cssClass "GameId,User,ProgressRecord,LevelRecord,ScoreRecord" l1Style
+cssClass "IUseCase,RegisterUserUseCase,LoginUseCase,GetProgressUseCase,UpsertProgressUseCase,SubmitScoreUseCase,GetLeaderboardUseCase,ListLevelsUseCase,GetLevelUseCase,UpsertLevelUseCase,IUserRepository,IProgressRepository,IScoreRepository,ILevelRepository,IPasswordHasher,ITokenProvider" l2Style
+cssClass "LoggingUseCaseDecorator,AuthMiddleware,DtoValidator,AuthController,ProgressController,RankingController,LevelController" l3Style
+cssClass "PostgresUserRepository,PostgresProgressRepository,PostgresScoreRepository,PostgresLevelRepository,BcryptPasswordHasher,JwtTokenProvider,PrismaDriver,OpenApiDocsRouter,ExpressServer" l4Style
+cssClass "BackendLegend" legendStyle
