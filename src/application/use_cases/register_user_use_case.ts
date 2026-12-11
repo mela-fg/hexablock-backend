@@ -1,3 +1,4 @@
+import { ConflictError, ValidationError } from "../auth_errors.js";
 
 import { User } from "../../domain/user.js";
 
@@ -30,18 +31,18 @@ export class RegisterUserUseCase
 
     // 2. Validate basic input rules.
     if (!email) {
-      throw new Error("Email is required");
+      throw new ValidationError("Email is required");
     }
 
     if (request.password.length < 8) {
-      throw new Error("Password must contain at least 8 characters");
+      throw new ValidationError("Password must contain at least 8 characters");
     }
 
     // 3. Check whether the email is already registered.
     const existingUser = await this.users.findByEmail(email);
 
     if (existingUser !== null) {
-      throw new Error("Email already registered");
+      throw new ConflictError("Email already registered");
     }
 
     // 4. Hash the password.
