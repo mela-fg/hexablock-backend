@@ -31,6 +31,12 @@ This document tracks all generative AI usage in `hexablock-backend` in accordanc
 - **Team Modifications:** Team reviews all planned REST contracts (`GET/PUT /progress`, `POST/GET /leaderboard`, `GET/POST/PUT /levels`, JWT auth ports, OpenAPI `/docs`) before implementing Prisma/PostgreSQL persistence.
 - **Lessons Learned / Limitations:** Auditing the initial backend UML against Section 5.2 uncovered missing endpoints (`POST/PUT /levels`, `GET /progress`, `POST /leaderboard`) and missing auth/AOP ports before implementation began.
 
+### Entry 3 ? Sprint 1 Backend Authentication
+- **Tool:** OpenAI Codex.
+- **Task / Prompt:** Complete backend HTTP authentication using the existing controller, Zod, secure password hashing, JWT and Prisma/PostgreSQL. Verify the Flutter contract through read-only inspection and run type checks, tests and the build.
+- **Output:** Auth routes, centralized error translation, Argon2id and JWT adapters, a PostgreSQL user repository and initial migration, plus HTTP and opt-in PostgreSQL tests.
+- **Evaluation:** The app keeps its dependency-injected test factory. HTTP tests exercise real hashes and tokens, and the database test reconnects through a separate Prisma client. Human review is pending.
+
 ---
 
 ## 3. Critical Evaluation

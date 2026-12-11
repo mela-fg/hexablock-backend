@@ -1,3 +1,4 @@
+import { AuthenticationError, ValidationError } from "../auth_errors.js";
 
 import type { IUseCase } from "../i_use_case.js";
 
@@ -29,18 +30,18 @@ export class LoginUseCase
 
     // 2. Validate basic input rules.
     if (!email) {
-      throw new Error("Email is required");
+      throw new ValidationError("Email is required");
     }
 
     if (!request.password) {
-      throw new Error("Password is required");
+      throw new ValidationError("Password is required");
     }
 
     // 3. Find user by email.
     const user = await this.users.findByEmail(email);
 
     if (user === null) {
-      throw new Error("Invalid email or password");
+      throw new AuthenticationError("Invalid email or password");
     }
 
     // 4. Verify password.
@@ -50,7 +51,7 @@ export class LoginUseCase
     );
 
     if (!passwordIsValid) {
-      throw new Error("Invalid email or password");
+      throw new AuthenticationError("Invalid email or password");
     }
 
     // 5. Generate authentication token.

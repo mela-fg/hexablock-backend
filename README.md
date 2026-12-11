@@ -17,12 +17,13 @@
 > **Game-Rule Separation:** Game mechanics (hex geometry, line clears, cascades, merges) live exclusively in the Flutter engine (`hexablock-frontend`). The backend treats level definitions as a generic envelope parameterized by `gameId`.
 
 ### Technologies
-- **Implemented Starter:** Node.js 22+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
-- **Planned Persistence & Docs:** Prisma + PostgreSQL, JWT (`ITokenProvider`), password hashing (`IPasswordHasher`), Swagger / OpenAPI (`/docs`).
+- **Implemented Starter:** Node.js 22.18+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
+- **Authentication:** Prisma 7 + PostgreSQL, Argon2id password hashes, and HS256 JWTs. Swagger / OpenAPI (`/docs`) is planned.
 
-### Current Implementation Status (2026-12-01)
+### Current Implementation Status (2026-12-11)
 - **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/health.test.ts](tests/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
-- **Planned / Next Sprints:** JWT auth endpoints, progress sync, leaderboard submission/queries, generic level CRUD, PostgreSQL/Prisma repositories, and Swagger/OpenAPI docs.
+- **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
+- **Next Sprints:** Progress sync, leaderboard submission/queries, generic level CRUD, and Swagger/OpenAPI docs.
 
 ---
 
@@ -36,7 +37,7 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 1. **Layer 1 — Domain (`src/domain/`):** `GameId`, `User`, `ProgressRecord` (`bestScore`, `completedLevels`, `starsByLevel`), `LevelRecord`, and `ScoreRecord`.
 2. **Layer 2 — Application (`src/application/`):** Generic `IUseCase<TReq, TRes>`, concrete use cases (`RegisterUserUseCase`, `LoginUseCase`, `GetProgressUseCase`, `UpsertProgressUseCase`, `SubmitScoreUseCase`, `GetLeaderboardUseCase`, `ListLevelsUseCase`, `GetLevelUseCase`, `UpsertLevelUseCase`), and output ports (`IUserRepository`, `IProgressRepository`, `IScoreRepository`, `ILevelRepository`, `IPasswordHasher`, `ITokenProvider`).
 3. **Layer 3 — Interface Adapters (`src/adapters/`):** REST controllers, Zod DTO validators, `AuthMiddleware`, and SOLID-based AOP decorators (`LoggingUseCaseDecorator`).
-4. **Layer 4 — Frameworks & Infrastructure (`src/infrastructure/`):** `ExpressServer`, `OpenApiDocsRouter`, `Postgres*Repository` (Prisma), `BcryptPasswordHasher`, and `JwtTokenProvider`. Initially, [src/app.ts](src/app.ts) acts as the composition root.
+4. **Layer 4 — Frameworks & Infrastructure (`src/infrastructure/`):** `ExpressServer`, `OpenApiDocsRouter`, `Postgres*Repository` (Prisma), `Argon2PasswordHasher`, and `JwtTokenProvider`. Initially, [src/app.ts](src/app.ts) acts as the composition root.
 
 ### UML Diagrams (Editable Sources + Rendered SVGs)
 
@@ -55,8 +56,8 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 | Method | Route | Auth | Description | Status |
 |---|---|---|---|---|
 | `GET` | `/health` | Public | Service health check (`{ success, data, message }`) | **Implemented** |
-| `POST` | `/auth/register` | Public | Register a new user account and issue JWT | Planned |
-| `POST` | `/auth/login` | Public | Authenticate user and issue JWT | Planned |
+| `POST` | `/auth/register` | Public | Register a new user account and issue JWT | **Implemented** |
+| `POST` | `/auth/login` | Public | Authenticate user and issue JWT | **Implemented** |
 | `GET` | `/progress?gameId=...` | JWT | Fetch user progress (`bestScore`, `completedLevels`, `starsByLevel`) | Planned |
 | `PUT` | `/progress` | JWT | Sync/upsert user progress scoped by `gameId` | Planned |
 | `POST` | `/leaderboard` | JWT | Submit a new score for `gameId` (and optional `levelId`) | Planned |
@@ -65,6 +66,46 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 | `GET` | `/levels/:id?gameId=...` | Public | Fetch a specific level definition | Planned |
 | `POST` / `PUT` | `/levels` | JWT | Create or update a generic level definition without app updates | Planned |
 | `GET` | `/docs` | Public | Interactive Swagger / OpenAPI specification | Planned |
+
+---
+
+## Authentication in Postman
+
+Send `Content-Type: application/json` to `POST http://localhost:3000/auth/register`
+and then to `POST http://localhost:3000/auth/login` with the same JSON body.
+
+```json
+{
+  "email": "player@example.com",
+  "password": "example-password"
+}
+```
+
+Registration returns 201 and login returns 200. Both return
+`{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "accessToken": "<jwt>" }, "message": "..." }`.
+Flutter's gateway can decode the three session fields from `data`. The checked
+Flutter sources define the credentials, session and gateway port. An HTTP gateway
+implementation is pending. Flutter currently validates nonblank input, while the
+server enforces email syntax and an 8-character minimum for registration.
+
+Malformed input returns 400, invalid credentials or Bearer tokens return 401,
+duplicate emails return 409, and unexpected failures return 500. These responses
+use `success: false` and `data: null`. For future protected routes, send
+`Authorization: Bearer <accessToken>`. The middleware assigns the verified JWT
+subject to `response.locals.userId`.
+
+The app factory takes ports for the user repository, hasher and token provider.
+The server entrypoint supplies Prisma, Argon2id and JWT adapters. Argon2id was
+chosen for its memory cost. The server stores its salted hash and preserves the
+password exactly as supplied for hash verification. PostgreSQL enforces unique
+normalized emails, including concurrent registration attempts.
+
+The REST UML names bcrypt and shows a standalone `DtoValidator` and
+`PrismaDriver`. The sprint uses Argon2id, Zod schemas in `AuthController`, and
+Prisma Client backed by the PostgreSQL driver adapter. The error middleware
+handles HTTP error translation. Upcoming routes, OpenAPI and logging decorators
+remain planned. Progress, scores and levels will use the existing `gameId`
+dimension when their use cases and repositories are implemented.
 
 ---
 
@@ -79,9 +120,9 @@ Rather than duplicating tables or endpoints per game (`lines_progress`, `fit_pro
 | Category | Pattern | Purpose in Backend | Status & Location |
 |---|---|---|---|
 | **Creational** | **Factory Method** | `createApp()` constructs an isolated, port-testable Express app without binding a TCP socket | **Implemented** ([src/app.ts](src/app.ts)) |
-| **Structural** | **Adapter** | Implements application repository/security ports over Prisma, bcrypt, and JWT libraries | Planned ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
+| **Structural** | **Adapter** | Implements application repository/security ports over Prisma, Argon2id, and JWT libraries | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
 | **Structural** | **Decorator** | Applies logging, timing, and centralized error handling over `IUseCase<TReq, TRes>` | Planned (`LoggingUseCaseDecorator`, [backend_rest.mmd](docs/uml/backend_rest.mmd)) |
-| **Behavioral** | **Strategy** | Swaps `IPasswordHasher`, `ITokenProvider`, and repository adapters (e.g., in-memory vs. PostgreSQL) for integration tests | Planned ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
+| **Behavioral** | **Strategy** | Swaps `IPasswordHasher`, `ITokenProvider`, and repository adapters (e.g., in-memory vs. PostgreSQL) for integration tests | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
 
 ---
 
@@ -134,7 +175,7 @@ export class LoggingUseCaseDecorator<TReq, TRes> implements IUseCase<TReq, TRes>
 ## Getting Started
 
 ### Prerequisites
-- Node.js `22+`
+- Node.js `22.18+` on the 22.x line, `24.11+` on the 24.x line, or `26+`
 - `pnpm` (`corepack enable`)
 
 ### Installation & Local Run
@@ -142,6 +183,14 @@ export class LoggingUseCaseDecorator<TReq, TRes> implements IUseCase<TReq, TRes>
 corepack enable
 pnpm install
 cp .env.example .env
+```
+
+Set `DATABASE_URL` in `.env` to a PostgreSQL database provisioned for this app. Set
+`JWT_SECRET` to the output of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+`JWT_TTL_SECONDS` defaults to 3600. Install generates the Prisma client.
+
+```bash
+pnpm exec prisma migrate deploy
 pnpm dev
 ```
 
@@ -164,7 +213,12 @@ pnpm test
 pnpm build
 ```
 
-- Verified test file: [tests/health.test.ts](tests/health.test.ts) (Supertest integration check against `createApp()`).
+The typecheck includes tests. Supertest covers `/health`, registration, login,
+error responses and JWT verification with real Argon2id and an in-memory user
+repository. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
+points to a disposable PostgreSQL database where the initial migration has
+been deployed. It inserts a test account and checks login through a new client
+connection and duplicate-email handling.
 
 ---
 

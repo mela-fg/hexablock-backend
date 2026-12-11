@@ -1,4 +1,5 @@
-# Permit only the known esbuild postinstall required by Vitest / tsx.
-# pnpm 11 blocks dependency build scripts unless explicitly approved.
+# Permit the dependency scripts required by Vitest / tsx and Prisma migrations.
 allowBuilds:
   esbuild: true
+  '@prisma/engines': true
+  prisma: false
