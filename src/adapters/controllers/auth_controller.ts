@@ -6,9 +6,7 @@ import { ValidationError } from "../../application/auth_errors.js";
 
 import type { IUseCase } from "../../application/i_use_case.js";
 
-import type { RegisterUserRequest } from "../../application/models/register_user_request.js";
-import type { RegisterUserResponse } from "../../application/models/register_user_response.js";
-import type { LoginRequest } from "../../application/models/login_request.js";
+import type { AuthRequest } from "../../application/models/auth_request.js";
 import type { AuthResponse } from "../../application/models/auth_response.js";
 
 // HTTP input validation.
@@ -35,11 +33,11 @@ const loginSchema = z.object({
 export class AuthController {
   constructor(
     private readonly registerUser: IUseCase<
-      RegisterUserRequest,
-      RegisterUserResponse
+      AuthRequest,
+      AuthResponse
     >,
     private readonly loginUser: IUseCase<
-      LoginRequest,
+      AuthRequest,
       AuthResponse
     >,
   ) {}

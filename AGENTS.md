@@ -18,5 +18,5 @@ Stack: **Node.js 22+**, **TypeScript (ESM)**, **Express 5**, **pnpm**, **Zod**, 
 ## Required Verification Commands
 Run before opening or merging any PR:
 - `pnpm typecheck`
-- `pnpm test` (Vitest + Supertest, naming `should_[expected]_when_[condition]` + AAA)
+- `pnpm test` (Vitest + Supertest, naming `should_[expected_result]_when_[condition]`, **Given-When-Then** `// Given` / `// When` / `// Then`, **Test API** `[SUT]ApiTest` with `given_*`/`when_*`/`then_*`, and **Object Mother**)
 - `pnpm build`

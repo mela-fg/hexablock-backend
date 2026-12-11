@@ -10,6 +10,7 @@ This document tracks all generative AI usage in `hexablock-backend` in accordanc
 |---|---|---|
 | **ChatGPT** | GPT-4o / GPT-5 class (session 2026-12-01) | Express 5 + TypeScript starter API scaffolding, `/health` endpoint & Supertest integration test, initial CI workflow, and initial Mermaid UML drafts |
 | **Antigravity (Gemini)** | Gemini 4 Neon (Medium / High) | Specification & UML audit, `AGENTS.md` rules, test naming/AAA cleanup, backend Clean Architecture UML completion & SVG rendering, English `README.md`, and `AI_USAGE.md` structuring |
+| **OpenAI Codex** | Codex CLI | Sprint 1 HTTP authentication routes (`POST /auth/register`, `POST /auth/login`), Argon2id & JWT adapters, PostgreSQL user repository/migration, and Supertest/Prisma integration tests |
 
 ---
 
@@ -31,11 +32,19 @@ This document tracks all generative AI usage in `hexablock-backend` in accordanc
 - **Team Modifications:** Team reviews all planned REST contracts (`GET/PUT /progress`, `POST/GET /leaderboard`, `GET/POST/PUT /levels`, JWT auth ports, OpenAPI `/docs`) before implementing Prisma/PostgreSQL persistence.
 - **Lessons Learned / Limitations:** Auditing the initial backend UML against Section 5.2 uncovered missing endpoints (`POST/PUT /levels`, `GET /progress`, `POST /leaderboard`) and missing auth/AOP ports before implementation began.
 
-### Entry 3 ? Sprint 1 Backend Authentication
+### Entry 3 — Sprint 1 Backend Authentication
 - **Tool:** OpenAI Codex.
 - **Task / Prompt:** Complete backend HTTP authentication using the existing controller, Zod, secure password hashing, JWT and Prisma/PostgreSQL. Verify the Flutter contract through read-only inspection and run type checks, tests and the build.
 - **Output:** Auth routes, centralized error translation, Argon2id and JWT adapters, a PostgreSQL user repository and initial migration, plus HTTP and opt-in PostgreSQL tests.
 - **Evaluation:** The app keeps its dependency-injected test factory. HTTP tests exercise real hashes and tokens, and the database test reconnects through a separate Prisma client. Human review is pending.
+
+### Entry 4 — SOLID AOP Wiring, Auth DTO Deduplication & Test Convention Refactoring
+- **Task / Problem:** Wire SOLID-based AOP tracing/timing (`LoggingUseCaseDecorator`) in the backend composition root (`createApp`), remove duplicate Auth DTOs (`LoginRequest` / `RegisterUserRequest` / `RegisterUserResponse`) in favor of `AuthRequest` and `AuthResponse`, update `backend_clean_capas.mmd`, and align all backend unit/integration tests with `Given-When-Then`, `[SUT]ApiTest` builders, and the Object Mother pattern.
+- **Tool:** Antigravity (Gemini)
+- **Prompt (faithful paraphrase):** *"Wire `LoggingUseCaseDecorator` (SOLID AOP) into `hexablock-backend`, unify duplicate auth request/response DTOs if no divergent fields are needed by the architecture, and refactor existing backend tests to use `Given-When-Then`, `[SUT]ApiTest` builders, and Object Mothers."*
+- **Output Obtained:** `ILogger`, `ConsoleLogger`, `LoggingUseCaseDecorator` wired around `RegisterUserUseCase` and `LoginUseCase` in `src/app.ts`; unified `AuthRequest` / `AuthResponse`; `AuthMother` + 6 `[SUT]ApiTest` builders (`HealthApiTest`, `LoggingUseCaseDecoratorApiTest`, `RegisterUserUseCaseApiTest`, `LoginUseCaseApiTest`, `AuthHttpApiTest`, `AuthPostgresApiTest`); updated `.test.ts` suites; synced `README.md` and `backend_clean_capas` diagram.
+- **Team Modifications:** Verified with `pnpm typecheck`, `pnpm test` (`logging_use_case_decorator.test.ts` + HTTP AOP logging assertions), and `pnpm build`.
+- **Lessons Learned / Limitations:** Delegating setup, execution, and assertions into `[SUT]ApiTest` builders keeps `.test.ts` files strictly declarative (`// Given`, `// When`, `// Then`) while Object Mothers centralize realistic JWT and credential fixtures.
 
 ---
 

@@ -100,12 +100,13 @@ chosen for its memory cost. The server stores its salted hash and preserves the
 password exactly as supplied for hash verification. PostgreSQL enforces unique
 normalized emails, including concurrent registration attempts.
 
-The REST UML names bcrypt and shows a standalone `DtoValidator` and
-`PrismaDriver`. The sprint uses Argon2id, Zod schemas in `AuthController`, and
-Prisma Client backed by the PostgreSQL driver adapter. The error middleware
-handles HTTP error translation. Upcoming routes, OpenAPI and logging decorators
-remain planned. Progress, scores and levels will use the existing `gameId`
-dimension when their use cases and repositories are implemented.
+`backend_rest.mmd` specifies `Argon2PasswordHasher` and `AuthMiddleware.authenticate`,
+while a standalone `DtoValidator` and `PrismaDriver` remain abstracted in the UML
+(implemented via Zod schemas in `AuthController` and Prisma Client backed by the
+PostgreSQL driver adapter). The error middleware handles HTTP error translation.
+Upcoming routes, OpenAPI and logging decorators remain planned. Progress, scores
+and levels will use the existing `gameId` dimension when their use cases and
+repositories are implemented.
 
 ---
 
@@ -121,7 +122,7 @@ Rather than duplicating tables or endpoints per game (`lines_progress`, `fit_pro
 |---|---|---|---|
 | **Creational** | **Factory Method** | `createApp()` constructs an isolated, port-testable Express app without binding a TCP socket | **Implemented** ([src/app.ts](src/app.ts)) |
 | **Structural** | **Adapter** | Implements application repository/security ports over Prisma, Argon2id, and JWT libraries | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
-| **Structural** | **Decorator** | Applies logging, timing, and centralized error handling over `IUseCase<TReq, TRes>` | Planned (`LoggingUseCaseDecorator`, [backend_rest.mmd](docs/uml/backend_rest.mmd)) |
+| **Structural** | **Decorator** | Applies logging, timing, and error reporting over `IUseCase<TReq, TRes>` | **Implemented** ([logging_use_case_decorator.ts](src/adapters/aop/logging_use_case_decorator.ts)) |
 | **Behavioral** | **Strategy** | Swaps `IPasswordHasher`, `ITokenProvider`, and repository adapters (e.g., in-memory vs. PostgreSQL) for integration tests | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
 
 ---
@@ -152,7 +153,7 @@ Rather than duplicating tables or endpoints per game (`lines_progress`, `fit_pro
 Cross-cutting concerns (request tracing, duration metrics, centralized exception translation) are designed using **SOLID Decorators** around `IUseCase<TRequest, TResponse>`:
 
 ```ts
-// Planned Layer 3 AOP decorator wrapping any backend use case
+// Layer 3 AOP decorator wrapping any backend use case (src/adapters/aop/logging_use_case_decorator.ts)
 export class LoggingUseCaseDecorator<TReq, TRes> implements IUseCase<TReq, TRes> {
   constructor(
     private readonly inner: IUseCase<TReq, TRes>,
@@ -160,11 +161,15 @@ export class LoggingUseCaseDecorator<TReq, TRes> implements IUseCase<TReq, TRes>
   ) {}
 
   async execute(request: TReq): Promise<TRes> {
-    const start = Date.now();
+    const startMs = Date.now();
+    this.logger.info(`Starting ${this.inner.constructor.name}`);
     try {
-      return await this.inner.execute(request);
-    } finally {
-      this.logger.info(`${this.inner.constructor.name} took ${Date.now() - start}ms`);
+      const response = await this.inner.execute(request);
+      this.logger.info(`Completed ${this.inner.constructor.name} in ${Date.now() - startMs}ms`);
+      return response;
+    } catch (error) {
+      this.logger.error(`Failed ${this.inner.constructor.name} after ${Date.now() - startMs}ms`, error);
+      throw error;
     }
   }
 }
@@ -205,7 +210,7 @@ pnpm start
 
 ## Running Tests
 
-All tests follow **AAA (`Arrange / Act / Assert`)** and the `should_[expected_result]_when_[condition]` naming convention:
+All tests follow **Given-When-Then** (`// Given` / `// When` / `// Then`), **Test API builders (`[SUT]ApiTest`)**, the **Object Mother** pattern, and the `should_[expected_result]_when_[condition]` naming convention:
 
 ```bash
 pnpm typecheck

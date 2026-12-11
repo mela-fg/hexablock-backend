@@ -2,7 +2,7 @@ import { AuthenticationError, ValidationError } from "../auth_errors.js";
 
 import type { IUseCase } from "../i_use_case.js";
 
-import type { LoginRequest } from "../models/login_request.js";
+import type { AuthRequest } from "../models/auth_request.js";
 import type { AuthResponse } from "../models/auth_response.js";
 
 import type { IUserRepository } from "../ports/i_user_repository.js";
@@ -13,7 +13,7 @@ import type { ITokenProvider } from "../ports/i_token_provider.js";
  * Application service responsible for authenticating users.
  */
 export class LoginUseCase
-  implements IUseCase<LoginRequest, AuthResponse>
+  implements IUseCase<AuthRequest, AuthResponse>
 {
   constructor(
     private readonly users: IUserRepository,
@@ -22,7 +22,7 @@ export class LoginUseCase
   ) {}
 
   async execute(
-    request: LoginRequest,
+    request: AuthRequest,
   ): Promise<AuthResponse> {
 
     // 1. Normalize user email.

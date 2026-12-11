@@ -4,9 +4,9 @@ flowchart TB
 
 subgraph L4["Layer 4: Frameworks &amp; Infrastructure (Express / Prisma / JWT / OpenAPI)"]
   direction LR
-  EXP["ExpressServer + /health (Implemented) + /docs OpenAPI (Planned)"]
+  EXP["ExpressServer + /health + /auth/* (Implemented) + /docs OpenAPI (Planned)"]
   PG["PrismaDriver + PostgreSQL Repositories"]
-  SEC["BcryptPasswordHasher + JwtTokenProvider"]
+  SEC["Argon2PasswordHasher + JwtTokenProvider"]
 end
 
 subgraph L3["Layer 3: Interface Adapters &amp; SOLID AOP"]

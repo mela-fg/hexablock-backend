@@ -156,7 +156,7 @@ class LoggingUseCaseDecorator~TRequest, TResponse~ {
 class AuthMiddleware {
   <<Adapter / Layer 3>>
   -tokens : ITokenProvider
-  +requireJwt(req, res, next) void
+  +authenticate(req, res, next) void
 }
 
 class DtoValidator {
@@ -205,7 +205,7 @@ class PostgresLevelRepository {
   <<Infrastructure / Layer 4>>
 }
 
-class BcryptPasswordHasher {
+class Argon2PasswordHasher {
   <<Infrastructure / Layer 4>>
 }
 
@@ -278,7 +278,7 @@ IUserRepository <|.. PostgresUserRepository
 IProgressRepository <|.. PostgresProgressRepository
 IScoreRepository <|.. PostgresScoreRepository
 ILevelRepository <|.. PostgresLevelRepository
-IPasswordHasher <|.. BcryptPasswordHasher
+IPasswordHasher <|.. Argon2PasswordHasher
 ITokenProvider <|.. JwtTokenProvider
 
 PostgresUserRepository --> PrismaDriver
@@ -293,14 +293,45 @@ ExpressServer --> RankingController
 ExpressServer --> LevelController
 ExpressServer --> OpenApiDocsRouter
 
-classDef l1Style fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
-classDef l2Style fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
-classDef l3Style fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
-classDef l4Style fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
-classDef legendStyle fill:#f3f3f3,stroke:#666666,stroke-dasharray:4 4,color:#333333
+style GameId fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+style User fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+style ProgressRecord fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+style LevelRecord fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
+style ScoreRecord fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
 
-cssClass "GameId,User,ProgressRecord,LevelRecord,ScoreRecord" l1Style
-cssClass "IUseCase,RegisterUserUseCase,LoginUseCase,GetProgressUseCase,UpsertProgressUseCase,SubmitScoreUseCase,GetLeaderboardUseCase,ListLevelsUseCase,GetLevelUseCase,UpsertLevelUseCase,IUserRepository,IProgressRepository,IScoreRepository,ILevelRepository,IPasswordHasher,ITokenProvider" l2Style
-cssClass "LoggingUseCaseDecorator,AuthMiddleware,DtoValidator,AuthController,ProgressController,RankingController,LevelController" l3Style
-cssClass "PostgresUserRepository,PostgresProgressRepository,PostgresScoreRepository,PostgresLevelRepository,BcryptPasswordHasher,JwtTokenProvider,PrismaDriver,OpenApiDocsRouter,ExpressServer" l4Style
-cssClass "BackendLegend" legendStyle
+style IUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style RegisterUserUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style LoginUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style GetProgressUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style UpsertProgressUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style SubmitScoreUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style GetLeaderboardUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style ListLevelsUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style GetLevelUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style UpsertLevelUseCase fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style IUserRepository fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style IProgressRepository fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style IScoreRepository fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style ILevelRepository fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style IPasswordHasher fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+style ITokenProvider fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
+
+style LoggingUseCaseDecorator fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style AuthMiddleware fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style DtoValidator fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style AuthController fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style ProgressController fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style RankingController fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+style LevelController fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
+
+style PostgresUserRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style PostgresProgressRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style PostgresScoreRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style PostgresLevelRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style Argon2PasswordHasher fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style JwtTokenProvider fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style PrismaDriver fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style OpenApiDocsRouter fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style ExpressServer fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+
+style BackendLegend fill:#f3f3f3,stroke:#666666,stroke-dasharray:4 4,color:#333333

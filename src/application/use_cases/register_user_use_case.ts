@@ -3,8 +3,8 @@ import { ConflictError, ValidationError } from "../auth_errors.js";
 import { User } from "../../domain/user.js";
 
 import type { IUseCase } from "../i_use_case.js";
-import type { RegisterUserRequest } from "../models/register_user_request.js";
-import type { RegisterUserResponse } from "../models/register_user_response.js";
+import type { AuthRequest } from "../models/auth_request.js";
+import type { AuthResponse } from "../models/auth_response.js";
 import type { IUserRepository } from "../ports/i_user_repository.js";
 import type { IPasswordHasher } from "../ports/i_password_hasher.js";
 import type { ITokenProvider } from "../ports/i_token_provider.js";
@@ -13,7 +13,7 @@ import type { ITokenProvider } from "../ports/i_token_provider.js";
  * Application service responsible for registering users.
  */
 export class RegisterUserUseCase
-  implements IUseCase<RegisterUserRequest, RegisterUserResponse>
+  implements IUseCase<AuthRequest, AuthResponse>
 {
   constructor(
     private readonly users: IUserRepository,
@@ -24,8 +24,8 @@ export class RegisterUserUseCase
   ) {}
 
   async execute(
-    request: RegisterUserRequest,
-  ): Promise<RegisterUserResponse> {
+    request: AuthRequest,
+  ): Promise<AuthResponse> {
     // 1. Normalize user email.
     const email = request.email.trim().toLowerCase();
 

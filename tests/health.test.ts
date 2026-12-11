@@ -1,21 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { describe, it } from 'vitest';
+
+import { HealthApiTest } from './api/health_api_test.js';
 
 describe('GET /health', () => {
   it('should_return_ok_status_when_health_endpoint_is_called', async () => {
-    // Arrange
-    const app = createApp();
+    // Given
+    const api = new HealthApiTest();
+    api.given_health_app();
 
-    // Act
-    const response = await request(app).get('/health');
+    // When
+    await api.when_calling_health();
 
-    // Assert
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      success: true,
-      data: { service: 'hexablock-api', status: 'ok' },
-      message: 'Service healthy',
-    });
+    // Then
+    api.then_should_return_ok_status();
   });
 });
