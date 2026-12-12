@@ -112,6 +112,13 @@ The entries below draw on the available conversation and verification logs. Inde
 - **Verification:** Typecheck and build passed. Vitest passed 100 tests and skipped four opt-in PostgreSQL integrations because no test database URLs were set. Chrome headless rendered the public and protected operations from the compiled app. Mermaid CLI regenerated all three SVGs, and their XML and updated labels were checked.
 - **Limitations:** The specification describes the Express contract. End-to-end Flutter HTTP verification remains pending.
 
+### Entry 12 — Spec-Driven SSOT (`requirements_catalog.md`, `entity_model.md`, `UC-B01`..`UC-B07`) & `ValidationError` Alignment
+- **Tool:** Antigravity (Gemini)
+- **Objective:** Establish the backend Spec-Driven SSOT (`docs/specs/requirements_catalog.md`, `docs/specs/entity_model.md`, and `docs/specs/usecases/UC-B01`..`UC-B07`) and standardize `ValidationError` across query use cases.
+- **Prompt (faithful paraphrase):** *"Move exclusive backend requirements into `hexablock-backend/docs/specs/requirements_catalog.md`, create `entity_model.md`, audit backend use cases against the requirements, write `UC-B01`..`UC-B07` specifications, and standardize `ValidationError` across query use cases."*
+- **Results:** Standalone backend `requirements_catalog.md` (`FR-045`–`FR-050`, `FR-052`, `NFR`s, `C-011`–`C-013`), `entity_model.md` (Prisma ER diagram, domain invariants, cross-repo mapping), 7 executable UC specs (`UC-B01`..`UC-B07`), and typed `ValidationError` in `GetLeaderboardUseCase`, `GetLevelUseCase`, `GetProgressUseCase`, and `ListLevelsUseCase`.
+- **Verification:** Verified structural traceability across `requirements_catalog.md`, `entity_model.md`, `UC-B01`..`UC-B07`, and `src/application/use_cases/*` (`node_modules` not installed in local shell; full `pnpm typecheck`, `pnpm test`, and `pnpm build` run in CI / local dev setup).
+
 ---
 
 ## 3. Critical Evaluation
