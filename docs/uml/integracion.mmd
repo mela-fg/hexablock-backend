@@ -1,47 +1,35 @@
 flowchart TB
+  subgraph MOBILE["Flutter / Dart"]
+    GAME["Flutter game engines"]
+    CLIENT["Mobile HTTP integration<br/>End-to-end verification pending"]
+    CLIENT --> GAME
+  end
 
-%% End-to-End Integration Architecture: Flutter Client + REST API Backend
+  subgraph API["Express 5 REST API"]
+    PUBLIC["Public JSON<br/>GET /health<br/>POST /auth/register and /auth/login<br/>GET /leaderboard<br/>GET /levels and /levels/:id"]
+    PROTECTED["Bearer JWT<br/>GET and PUT /progress<br/>POST /leaderboard"]
+    DOCS["Public reference<br/>GET /docs and /openapi.json"]
+    AUTH["AuthMiddleware: verifies JWT subject"]
+    CTRL["Controllers validate requests with Zod<br/>JSON envelope: success, data, message"]
+    UC["Use cases with logging decorator"]
+    PORT["Application repository ports"]
+    INTERNAL["Internal UpsertLevelUseCase<br/>Level catalog starts empty"]
+    PUBLIC --> CTRL
+    PROTECTED --> AUTH --> CTRL
+    CTRL --> UC --> PORT
+    INTERNAL --> PORT
+  end
 
-subgraph CLIENT["Flutter / Dart — HexaBlock Frontend"]
-  direction TB
-  UI["Flutter UI &amp; Riverpod ViewModels (Layer 3/4)"]
-  AOP_C["TracingUseCaseDecorator — SOLID AOP (Layer 3)"]
-  UC_C["Generic Use Cases + CommandHistory (Layer 2)"]
-  DOM_C["HexBoard&lt;TCell&gt;, GameEngine, 4 Variant Rules + Factories (Layer 1)"]
-  PORTS_C["Client Ports: IAuthGateway, IProgressSyncGateway, ILeaderboardGateway, ILevelRepository, IProgressRepository"]
-  AD_C["HTTP API Adapters + Local Storage Adapter (Layer 3/4)"]
+  PG["Prisma + PostgreSQL<br/>Users, progress, submitted scores and versioned levels"]
+  PORT -. implemented by .-> PG
+  CLIENT -. public HTTP reads and auth .-> PUBLIC
+  CLIENT -. HTTP with verified Bearer token .-> PROTECTED
 
-  UI --> AOP_C
-  AOP_C --> UC_C
-  UC_C --> DOM_C
-  UC_C --> PORTS_C
-  AD_C -. "implements" .-> PORTS_C
-end
-
-subgraph SERVER["Node.js / TypeScript — HexaBlock Backend"]
-  direction TB
-  EXP_S["Express 5 REST + AuthMiddleware + Swagger /docs (Layer 3/4)"]
-  AOP_S["LoggingUseCaseDecorator — SOLID AOP (Layer 3)"]
-  UC_S["Use Cases: Auth, Progress, Leaderboard, Levels (Layer 2)"]
-  DOM_S["Domain Models: GameId, User, ProgressRecord, ScoreRecord, LevelRecord (Layer 1)"]
-  PORTS_S["Server Ports: IUser/Progress/Score/Level Repositories, IPasswordHasher, ITokenProvider"]
-  INF_S["Prisma / PostgreSQL + JWT + Hasher (Layer 4)"]
-
-  EXP_S --> AOP_S
-  AOP_S --> UC_S
-  UC_S --> DOM_S
-  UC_S --> PORTS_S
-  INF_S -. "implements" .-> PORTS_S
-end
-
-AD_C -->|"HTTPS + JSON + Bearer JWT\nPOST /auth/register, POST /auth/login\nGET/PUT /progress, POST/GET /leaderboard\nGET/POST/PUT /levels, GET /health"| EXP_S
-
-classDef domainStyle fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
-classDef appStyle fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
-classDef adapterStyle fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
-classDef infraStyle fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
-
-class DOM_C,DOM_S domainStyle
-class UC_C,PORTS_C,UC_S,PORTS_S appStyle
-class UI,AOP_C,AOP_S,EXP_S adapterStyle
-class AD_C,INF_S infraStyle
+  classDef client fill:#d9ead3,stroke:#274e13,color:#1b3a0d
+  classDef adapter fill:#e4d9f5,stroke:#5b3296,color:#2c1254
+  classDef application fill:#fff2cc,stroke:#bf9000,color:#4a3500
+  classDef infra fill:#f8cecc,stroke:#b85450,color:#5c1a18
+  class GAME,CLIENT client
+  class PUBLIC,PROTECTED,AUTH,CTRL adapter
+  class UC,PORT,INTERNAL application
+  class DOCS,PG infra

@@ -13,6 +13,7 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   progress     PlayerProgress[]
+  scores       PlayerScore[]
 }
 
 model PlayerProgress {
@@ -25,4 +26,26 @@ model PlayerProgress {
   user            User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@id([userId, gameId])
+}
+
+model PlayerScore {
+  id         String   @id @db.Uuid
+  userId     String   @db.Uuid
+  gameId     String
+  levelId    String?
+  score      BigInt
+  achievedAt DateTime @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([gameId, score(sort: Desc), achievedAt, id], map: "PlayerScore_game_rank_idx")
+  @@index([gameId, levelId, score(sort: Desc), achievedAt, id], map: "PlayerScore_level_rank_idx")
+}
+
+model GameLevel {
+  gameId     String
+  levelId    String
+  version    BigInt
+  definition Json
+
+  @@id([gameId, levelId])
 }
