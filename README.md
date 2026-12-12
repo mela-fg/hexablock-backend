@@ -17,14 +17,17 @@
 > **Game-Rule Separation:** Game mechanics (hex geometry, line clears, cascades, merges) live exclusively in the Flutter engine (`hexablock-frontend`). The backend treats level definitions as a generic envelope parameterized by `gameId`.
 
 ### Technologies
-- **Implemented Starter:** Node.js 22.18+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
-- **Authentication:** Prisma 7 + PostgreSQL, Argon2id password hashes, and HS256 JWTs. Swagger / OpenAPI (`/docs`) is planned.
+- **Runtime and tests:** Node.js 22.18+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
+- **Persistence and authentication:** Prisma 7 with its PostgreSQL driver adapter, Argon2id password hashes, and HS256 JWTs.
+- **API reference:** OpenAPI 3.1 JSON and self-hosted Swagger UI.
 
 ### Current Implementation Status (2026-12-12)
 - **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/health.test.ts](tests/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
 - **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
 - **Sprint 2:** Authenticated progress sync and PostgreSQL persistence per user and game.
-- **Next Sprints:** Leaderboard submission/queries, generic level CRUD, and Swagger/OpenAPI docs.
+- **Leaderboards:** Authenticated score submission and public rankings by game or level.
+- **Levels:** Public generic level reads and internal versioned writes.
+- **API documentation:** interactive Swagger UI and downloadable OpenAPI JSON.
 
 ---
 
@@ -38,7 +41,7 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 1. **Layer 1 — Domain (`src/domain/`):** `GameId`, `User`, `ProgressRecord` (`bestScore`, `completedLevels`, `starsByLevel`), `LevelRecord`, and `ScoreRecord`.
 2. **Layer 2 — Application (`src/application/`):** Generic `IUseCase<TReq, TRes>`, concrete use cases (`RegisterUserUseCase`, `LoginUseCase`, `GetProgressUseCase`, `UpsertProgressUseCase`, `SubmitScoreUseCase`, `GetLeaderboardUseCase`, `ListLevelsUseCase`, `GetLevelUseCase`, `UpsertLevelUseCase`), and output ports (`IUserRepository`, `IProgressRepository`, `IScoreRepository`, `ILevelRepository`, `IPasswordHasher`, `ITokenProvider`).
 3. **Layer 3 — Interface Adapters (`src/adapters/`):** REST controllers, Zod DTO validators, `AuthMiddleware`, and SOLID-based AOP decorators (`LoggingUseCaseDecorator`).
-4. **Layer 4 — Frameworks & Infrastructure (`src/infrastructure/`):** `ExpressServer`, `OpenApiDocsRouter`, `Postgres*Repository` (Prisma), `Argon2PasswordHasher`, and `JwtTokenProvider`. Initially, [src/app.ts](src/app.ts) acts as the composition root.
+4. **Layer 4 — Frameworks & Infrastructure (`src/infrastructure/`):** `server.ts`, `createOpenApiDocsRouter`, `Postgres*Repository` (Prisma), `Argon2PasswordHasher`, and `JwtTokenProvider`. [src/app.ts](src/app.ts) composes the adapters and use cases. [src/server.ts](src/server.ts) starts Express.
 
 ### UML Diagrams (Editable Sources + Rendered SVGs)
 
@@ -61,14 +64,22 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 | `POST` | `/auth/login` | Public | Authenticate user and issue JWT | **Implemented** |
 | `GET` | `/progress?gameId=...` | JWT | Fetch user progress (`bestScore`, `completedLevels`, `starsByLevel`) | **Implemented** |
 | `PUT` | `/progress` | JWT | Sync/upsert user progress scoped by `gameId` | **Implemented** |
-| `POST` | `/leaderboard` | JWT | Submit a new score for `gameId` (and optional `levelId`) | Planned |
-| `GET` | `/leaderboard?gameId=...&levelId=...` | Public | Query top rankings filtered by `gameId` and optional `levelId` | Planned |
-| `GET` | `/levels?gameId=...` | Public | List generic level definitions for a variant | Planned |
-| `GET` | `/levels/:id?gameId=...` | Public | Fetch a specific level definition | Planned |
-| `POST` / `PUT` | `/levels` | JWT | Create or update a generic level definition without app updates | Planned |
-| `GET` | `/docs` | Public | Interactive Swagger / OpenAPI specification | Planned |
+| `POST` | `/leaderboard` | JWT | Submit a new score for `gameId` (and optional `levelId`) | **Implemented** |
+| `GET` | `/leaderboard?gameId=...&levelId=...` | Public | Query top rankings filtered by `gameId` and optional `levelId` | **Implemented** |
+| `GET` | `/levels?gameId=...` | Public | List generic level definitions for a variant | **Implemented** |
+| `GET` | `/levels/:id?gameId=...` | Public | Fetch a specific level definition | **Implemented** |
+| `GET` | `/docs` | Public | Interactive Swagger UI | **Implemented** |
+| `GET` | `/openapi.json` | Public | OpenAPI 3.1 specification | **Implemented** |
 
 ---
+
+## Interactive API Reference
+
+Open `http://localhost:3000/docs` for Swagger UI or import
+`http://localhost:3000/openapi.json` into Postman. Call `POST /auth/login`
+or `POST /auth/register`, then paste the returned `accessToken` into Swagger
+UI's **Authorize** dialog to exercise protected operations. The UI serves its
+assets locally and keeps the token in memory for the page session.
 
 ## Authentication in Postman
 
@@ -84,10 +95,10 @@ and then to `POST http://localhost:3000/auth/login` with the same JSON body.
 
 Registration returns 201 and login returns 200. Both return
 `{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "accessToken": "<jwt>" }, "message": "..." }`.
-Flutter's gateway can decode the three session fields from `data`. The checked
-Flutter sources define the credentials, session and gateway port. An HTTP gateway
-implementation is pending. Flutter currently validates nonblank input, while the
-server enforces email syntax and an 8-character minimum for registration.
+The Flutter credentials, session and gateway-port contracts were checked during
+authentication development. End-to-end HTTP integration with Flutter still needs
+verification. The backend enforces email syntax and an 8-character minimum for
+registration.
 
 Malformed input returns 400, invalid credentials or Bearer tokens return 401,
 duplicate emails return 409, and unexpected failures return 500. These responses
@@ -101,12 +112,10 @@ chosen for its memory cost. The server stores its salted hash and preserves the
 password exactly as supplied for hash verification. PostgreSQL enforces unique
 normalized emails, including concurrent registration attempts.
 
-`backend_rest.mmd` specifies `Argon2PasswordHasher` and `AuthMiddleware.authenticate`,
-while a standalone `DtoValidator` and `PrismaDriver` remain abstracted in the UML
-(implemented via Zod schemas in `AuthController` and Prisma Client backed by the
-PostgreSQL driver adapter). The error middleware handles HTTP error translation.
-Progress uses the existing `gameId` dimension and logging decorator. Leaderboards,
-levels and OpenAPI remain planned.
+Controllers own their Zod schemas, and `errorMiddleware` translates known errors
+to the response envelope. Authentication, progress, ranking and level reads use
+the logging decorator. The UML models these components along with Prisma Client
+and the local documentation router.
 
 ---
 
@@ -149,9 +158,67 @@ transaction up to four times. The domain defines the merge rules.
 
 ---
 
-## Generic Contract & Extensibility
+## Leaderboards in Postman
 
-Rather than duplicating tables or endpoints per game (`lines_progress`, `fit_progress`, etc.), the API enforces **`gameId` as a mandatory dimension** and uses a single generic `LevelRecord` schema (`{ gameId, levelId, version, definition }`). Adding a 5th game variant (e.g., `hexa-fill`) requires only registering its `GameId` value—all progress, leaderboard, and level endpoints work automatically.
+Use a disposable PostgreSQL database for verification. With `DATABASE_URL`
+pointing to that database, run `corepack pnpm exec prisma generate`,
+`corepack pnpm exec prisma migrate deploy` and `corepack pnpm dev`.
+The leaderboard migration is pending review for `hexablock_dev`.
+
+1. Register or log in and send `POST http://localhost:3000/leaderboard` with
+   `Authorization: Bearer <accessToken>` and `Content-Type: application/json`.
+2. Send `GET http://localhost:3000/leaderboard?gameId=hexa-lines` without a token.
+   Add `&levelId=level-1` to request scores for that exact level.
+
+```json
+{
+  "gameId": "hexa-lines",
+  "levelId": "level-1",
+  "score": 120
+}
+```
+
+POST returns 201 with the score in `data`. The verified JWT supplies `userId`.
+The server generates the UUID and timestamp. Omit `levelId` for a score without
+a level. The response represents an absent level as `null`.
+
+GET returns 200 with up to 100 score records in `data`, including an empty
+array when no scores match. A game-wide ranking includes level-specific and
+level-free scores. Each submission adds one entry. Scores sort descending,
+then by earliest `achievedAt`, then by ascending UUID. PostgreSQL indexes
+support both ranking queries. Invalid payloads or query parameters return 400.
+POST returns 401 for a missing or invalid Bearer token.
+
+The server receives scores reported by the client. It validates the input
+and authenticates the submitting player. Cryptographic verification of
+gameplay has yet to be implemented.
+
+---
+
+## Level Definitions for Flutter
+
+Both level reads are public. Use the same `gameId` for the list and item lookup.
+
+| Request | Success response | Other responses |
+|---|---|---|
+| `GET /levels?gameId=hexa-fit` | 200 with an array of level records ordered by `levelId`. An empty catalog returns `[]`. | 400 for a missing or invalid game |
+| `GET /levels/:id?gameId=hexa-fit` | 200 with one level record. URL-encode the level ID. | 400 for invalid input, 404 for an unknown level in that game |
+
+The response uses `{ success, data, message }`. Error responses contain
+`success: false` and `data: null`. Each successful record carries
+`{ gameId, levelId, version, definition }`. The supported game IDs are
+`hexa-lines`, `hexa-fit`, `hexa-sort` and `hexa-merge`. The positive integer
+`version` distinguishes revisions of the same game and level. Flutter can use
+that pair as the cache key and refresh a cached definition when its version is
+older. The `definition` field is a JSON object with variant-specific fields.
+The backend preserves its nested JSON and Flutter interprets it using the
+corresponding game engine. The migration creates the catalog without seed data.
+
+Level writes are internal through `UpsertLevelUseCase`. Publishing a level
+requires a trusted entry point because the project has no administrator
+authorization. Express exposes only the two GET routes. PostgreSQL inserts a
+new key or atomically replaces its definition when the submitted version is
+strictly greater. Equal and older versions raise `LevelVersionConflictError`.
 
 ---
 
@@ -238,7 +305,12 @@ pnpm exec prisma migrate deploy
 pnpm dev
 ```
 
-Verify the running service at `http://localhost:3000/health`. For production builds:
+Verify the running service at `http://localhost:3000/health`. The incremental
+migrations create users, per-player progress, scores, and an initially empty
+level catalog, in that order. Use a fresh isolated PostgreSQL database for
+integration tests. Deployment to `hexablock_dev` remains pending review.
+
+For production builds:
 
 ```bash
 pnpm build
@@ -252,23 +324,29 @@ pnpm start
 All tests follow **Given-When-Then** (`// Given` / `// When` / `// Then`), **Test API builders (`[SUT]ApiTest`)**, the **Object Mother** pattern, and the `should_[expected_result]_when_[condition]` naming convention:
 
 ```bash
-pnpm typecheck
-pnpm test
-pnpm build
+corepack pnpm typecheck
+corepack pnpm test
+corepack pnpm build
 ```
 
-The typecheck includes tests. Supertest covers `/health`, registration, login,
-error responses and JWT verification with real Argon2id and an in-memory user
-repository. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
+The typecheck includes tests. Supertest covers health, authentication, progress,
+rankings, levels, and the Swagger/OpenAPI routes. Authentication HTTP tests use
+real Argon2id and JWTs with an in-memory user repository. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
 points to a disposable PostgreSQL database where the initial migration has
 been deployed. It inserts a test account and checks login through a new client
 connection and duplicate-email handling.
 
 The progress PostgreSQL integration test uses `PROGRESS_TEST_DATABASE_URL`.
-Point it to an isolated database named `hexablock_progress_test` where both
+Point it to an isolated database named `hexablock_progress_test` where all
 migrations have been deployed. The test creates its own account, then uses two
 independent Prisma clients to submit competing inserts and updates over HTTP.
-Dispose of the test database after verification.
+The leaderboard integration test uses `LEADERBOARD_TEST_DATABASE_URL` pointing
+to the same disposable database name. It submits a score and reads both ranking
+scopes through a separate Prisma client. It checks the result cap and both tie
+breakers. The level integration test uses `LEVEL_TEST_DATABASE_URL` with the
+same isolated database name and verifies JSON persistence, variant isolation and
+competing version updates over separate connections. Provision a fresh database
+for a repeatable run.
 
 ---
 

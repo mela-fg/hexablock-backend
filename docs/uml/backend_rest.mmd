@@ -27,6 +27,7 @@ class ProgressRecord {
   +completedLevels : List~String~
   +starsByLevel : Map~String, int~
   +updatedAt : DateTime
+  +merge(incoming: ProgressRecord) ProgressRecord
 }
 
 class LevelRecord {
@@ -101,7 +102,7 @@ class ListLevelsUseCase {
 class GetLevelUseCase {
   <<Application / Layer 2>>
   -levels : ILevelRepository
-  +execute(query: LevelQuery) Promise~LevelRecord~
+  +execute(query: LevelQuery) Promise~LevelRecord?~
 }
 
 class UpsertLevelUseCase {
@@ -150,6 +151,7 @@ class ITokenProvider {
 class LoggingUseCaseDecorator~TRequest, TResponse~ {
   <<AOP Decorator / Layer 3>>
   -inner : IUseCase~TRequest, TResponse~
+  -logger : ILogger
   +execute(request: TRequest) Promise~TResponse~
 }
 
@@ -159,9 +161,22 @@ class AuthMiddleware {
   +authenticate(req, res, next) void
 }
 
-class DtoValidator {
-  <<Adapter / Layer 3>>
-  +validate(schema, payload) Object
+class ControllerSchemas {
+  <<Zod schemas inside controllers>>
+}
+
+class ErrorMiddleware {
+  <<Express error handler>>
+}
+
+class ILogger {
+  <<port>>
+  +info(message)
+  +error(message, error)
+}
+
+class ConsoleLogger {
+  <<Infrastructure / Layer 4>>
 }
 
 class AuthController {
@@ -186,7 +201,6 @@ class LevelController {
   <<Adapter / Layer 3>>
   +listLevels(req, res) Promise~void~
   +getLevel(req, res) Promise~void~
-  +upsertLevel(req, res) Promise~void~
 }
 
 class PostgresUserRepository {
@@ -213,16 +227,22 @@ class JwtTokenProvider {
   <<Infrastructure / Layer 4>>
 }
 
-class PrismaDriver {
+class PrismaClient {
   <<Infrastructure / Layer 4>>
 }
 
 class OpenApiDocsRouter {
-  <<Infrastructure / Layer 4>>
+  <<Express router factory>>
+  +createOpenApiDocsRouter() Router
 }
 
-class ExpressServer {
-  <<Infrastructure / Layer 4>>
+class CompositionRoot {
+  <<src/app.ts>>
+  +createApp(dependencies) Express
+}
+
+class ServerEntrypoint {
+  <<src/server.ts>>
 }
 
 class BackendLegend {
@@ -268,10 +288,10 @@ AuthController --> IUseCase
 ProgressController --> IUseCase
 RankingController --> IUseCase
 LevelController --> IUseCase
-AuthController ..> DtoValidator
-ProgressController ..> DtoValidator
-RankingController ..> DtoValidator
-LevelController ..> DtoValidator
+AuthController ..> ControllerSchemas
+ProgressController ..> ControllerSchemas
+RankingController ..> ControllerSchemas
+LevelController ..> ControllerSchemas
 AuthMiddleware --> ITokenProvider
 
 IUserRepository <|.. PostgresUserRepository
@@ -281,17 +301,26 @@ ILevelRepository <|.. PostgresLevelRepository
 IPasswordHasher <|.. Argon2PasswordHasher
 ITokenProvider <|.. JwtTokenProvider
 
-PostgresUserRepository --> PrismaDriver
-PostgresProgressRepository --> PrismaDriver
-PostgresScoreRepository --> PrismaDriver
-PostgresLevelRepository --> PrismaDriver
+PostgresUserRepository --> PrismaClient
+PostgresProgressRepository --> PrismaClient
+PostgresScoreRepository --> PrismaClient
+PostgresLevelRepository --> PrismaClient
 
-ExpressServer --> AuthMiddleware
-ExpressServer --> AuthController
-ExpressServer --> ProgressController
-ExpressServer --> RankingController
-ExpressServer --> LevelController
-ExpressServer --> OpenApiDocsRouter
+CompositionRoot --> AuthMiddleware
+CompositionRoot --> AuthController
+CompositionRoot --> ProgressController
+CompositionRoot --> RankingController
+CompositionRoot --> LevelController
+CompositionRoot --> OpenApiDocsRouter
+CompositionRoot --> ErrorMiddleware
+ServerEntrypoint --> CompositionRoot
+LoggingUseCaseDecorator --> ILogger
+ILogger <|.. ConsoleLogger
+
+note for GameId "hexa-lines, hexa-fit, hexa-sort, hexa-merge"
+note for UpsertLevelUseCase "Internal operation. No Express write route."
+note for PostgresProgressRepository "Serializable merge per user and game"
+note for PostgresLevelRepository "Atomic write only for a strictly newer version"
 
 style GameId fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
 style User fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
@@ -330,7 +359,7 @@ style PostgresScoreRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color
 style PostgresLevelRepository fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
 style Argon2PasswordHasher fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
 style JwtTokenProvider fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
-style PrismaDriver fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
+style PrismaClient fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
 style OpenApiDocsRouter fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
 style ExpressServer fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
 

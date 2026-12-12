@@ -1,54 +1,46 @@
 flowchart TB
+  subgraph L4["Frameworks and infrastructure"]
+    SERVER["server.ts: starts Express"]
+    APP["createApp: composition root"]
+    DOCS["OpenAPI JSON and local Swagger UI"]
+    DB["Prisma Client + PostgreSQL repositories"]
+    SEC["Argon2id hasher + HS256 JWT provider"]
+    LOG["ConsoleLogger"]
+    SERVER --> APP
+    APP --> DOCS
+  end
 
-%% Backend Clean Architecture (Strict Inward Dependency Rule)
+  subgraph L3["Interface adapters"]
+    CTRL["Auth, Progress, Ranking and Level controllers<br/>Zod schemas in controllers"]
+    MW["AuthMiddleware and errorMiddleware"]
+    AOP["LoggingUseCaseDecorator + ILogger"]
+    CTRL --> AOP
+  end
 
-subgraph L4["Layer 4: Frameworks &amp; Infrastructure (Express / Prisma / JWT / OpenAPI)"]
-  direction LR
-  EXP["ExpressServer + /health + /auth/* (Implemented) + /docs OpenAPI (Planned)"]
-  PG["PrismaDriver + PostgreSQL Repositories"]
-  SEC["Argon2PasswordHasher + JwtTokenProvider"]
-end
+  subgraph L2["Application"]
+    UC["Auth, progress, ranking and level use cases<br/>Level upsert is internal"]
+    PORTS["Repository, hasher and token provider ports"]
+    UC --> PORTS
+  end
 
-subgraph L3["Layer 3: Interface Adapters &amp; SOLID AOP"]
-  direction LR
-  CTRL["Controllers: Auth, Progress, Ranking, Level"]
-  VAL["DtoValidator (Zod) + AuthMiddleware"]
-  AOP["LoggingUseCaseDecorator (AOP via IUseCase)"]
-end
+  subgraph L1["Domain"]
+    ENT["GameId, User, ProgressRecord, ScoreRecord, LevelRecord"]
+  end
 
-subgraph L2["Layer 2: Application (Use Cases &amp; Output Ports)"]
-  direction LR
-  UC["RegisterUser, Login, GetProgress, UpsertProgress, SubmitScore, GetLeaderboard, ListLevels, GetLevel, UpsertLevel"]
-  PORTS["Ports: IUseCase, IUserRepository, IProgressRepository, IScoreRepository, ILevelRepository, IPasswordHasher, ITokenProvider"]
-end
+  APP --> CTRL
+  APP --> MW
+  AOP --> UC
+  MW --> PORTS
+  DB -. implements .-> PORTS
+  SEC -. implements .-> PORTS
+  LOG -. implements ILogger .-> AOP
+  UC --> ENT
 
-subgraph L1["Layer 1: Domain / Entities (Pure TypeScript)"]
-  direction LR
-  ENT["GameId, User, ProgressRecord (bestScore, completedLevels, starsByLevel), LevelRecord, ScoreRecord"]
-end
-
-subgraph LEGEND["Clean Architecture Color Legend"]
-  direction LR
-  LG4["Layer 4: Infrastructure"]
-  LG3["Layer 3: Interface Adapters &amp; AOP"]
-  LG2["Layer 2: Application &amp; Ports"]
-  LG1["Layer 1: Domain"]
-end
-
-L4 -->|"depends inward on"| L3
-CTRL -->|"invokes"| AOP
-AOP -->|"decorates"| UC
-PG -. "implements" .-> PORTS
-SEC -. "implements" .-> PORTS
-L3 -->|"depends inward on"| L2
-L2 -->|"depends inward on"| L1
-
-classDef l4Style fill:#f8cecc,stroke:#b85450,stroke-width:2px,color:#5c1a18
-classDef l3Style fill:#e4d9f5,stroke:#5b3296,stroke-width:2px,color:#2c1254
-classDef l2Style fill:#fff2cc,stroke:#bf9000,stroke-width:2px,color:#4a3500
-classDef l1Style fill:#d9ead3,stroke:#274e13,stroke-width:2px,color:#1b3a0d
-
-class EXP,PG,SEC,LG4 l4Style
-class CTRL,VAL,AOP,LG3 l3Style
-class UC,PORTS,LG2 l2Style
-class ENT,LG1 l1Style
+  classDef infra fill:#f8cecc,stroke:#b85450,color:#5c1a18
+  classDef adapter fill:#e4d9f5,stroke:#5b3296,color:#2c1254
+  classDef application fill:#fff2cc,stroke:#bf9000,color:#4a3500
+  classDef domain fill:#d9ead3,stroke:#274e13,color:#1b3a0d
+  class SERVER,APP,DOCS,DB,SEC,LOG infra
+  class CTRL,MW,AOP adapter
+  class UC,PORTS application
+  class ENT domain

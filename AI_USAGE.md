@@ -46,6 +46,72 @@ This document tracks all generative AI usage in `hexablock-backend` in accordanc
 - **Team Modifications:** Verified with `pnpm typecheck`, `pnpm test` (`logging_use_case_decorator.test.ts` + HTTP AOP logging assertions), and `pnpm build`.
 - **Lessons Learned / Limitations:** Delegating setup, execution, and assertions into `[SUT]ApiTest` builders keeps `.test.ts` files strictly declarative (`// Given`, `// When`, `// Then`) while Object Mothers centralize realistic JWT and credential fixtures.
 
+The entries below draw on the available conversation and verification logs. Independent human edits and review outcomes were not observable unless stated.
+
+### Entry 5 — Progress Domain and Use Cases
+- **Tool:** OpenAI Codex.
+- **Objective:** Define domain invariants and provide game-scoped progress reads and monotonic updates.
+- **Prompt (faithful paraphrase):** Implement GameId, ProgressRecord, IProgressRepository and two use cases on feat/game-progress. Cover the rules using the repository test conventions.
+- **Results:** Game-scoped query and upsert contracts, a domain merge that preserves achievements, and isolated domain/application tests.
+- **Human involvement:** The user specified the progress fields, the branch and the behavior of each merge.
+- **Verification:** Typecheck, build and Vitest passed with 50 tests and one skipped optional authentication PostgreSQL integration.
+- **Limitations:** The in-memory double exercised the merge rules. PostgreSQL atomicity was outside this stage.
+
+### Entry 6 — Progress PostgreSQL Persistence and Serializable Concurrency
+- **Tool:** OpenAI Codex.
+- **Objective:** Connect authenticated progress HTTP routes to durable storage.
+- **Prompt (faithful paraphrase):** Add a composite progress key, JWT-scoped reads and writes, serializable conflict retries, and integration against a disposable PostgreSQL database.
+- **Results:** Incremental migration, PostgresProgressRepository, progress controller and tests using two independent database connections.
+- **Human involvement:** The user scoped migration execution to an isolated database and reserved hexablock_dev for review.
+- **Verification:** Typecheck, build and 65 tests passed. PostgreSQL 18 logged a serialization conflict and the test confirmed one row with both advances.
+- **Limitations:** The run observed the serialization retry path. It recorded zero progress unique-key conflicts.
+
+### Entry 7 — Scores and Rankings
+- **Tool:** OpenAI Codex.
+- **Objective:** Store submitted scores and expose ordered public rankings.
+- **Prompt (faithful paraphrase):** Implement domain, use cases, Prisma, a JWT-protected submission endpoint and public rankings for the four games.
+- **Results:** Score model and migration, two query indexes, routes, and unit, HTTP and PostgreSQL tests.
+- **Human involvement:** The user required server-generated metadata, a result cap, deterministic ties, and a disclosure about client-reported scores.
+- **Verification:** Typecheck, build and 82 tests passed, including ranking persistence, filtering, limit and ties in an isolated PostgreSQL 18 instance.
+- **Limitations:** Cryptographic verification of gameplay remains pending. Rankings represent submissions.
+
+### Entry 8 — Generic Level Catalog
+- **Tool:** OpenAI Codex.
+- **Objective:** Expose public reads for versioned definitions shared by all four variants.
+- **Prompt (faithful paraphrase):** Add the generic JSONB schema, read endpoints, and an internal write use case with protection against stale versions.
+- **Results:** LevelRecord, three use cases, repository, incremental migration, public reads and an atomic higher-version write condition.
+- **Human involvement:** The user reserved writes for internal use in the absence of administrator authorization and prohibited final-level seed data.
+- **Verification:** Typecheck, build and 102 tests passed, including PostgreSQL JSON persistence, variant isolation and competing version updates.
+- **Development database verification (reported by the team):** On 12 December 2026, `prisma migrate deploy` completed successfully on `hexablock_dev` and applied all four migrations. The team confirmed the presence of five tables in pgAdmin. `GET /levels?gameId=hexa-fit` returned `{"success":true,"data":[],"message":"Levels retrieved"}`.
+- **Limitations:** The initial catalog is empty. End-to-end Flutter HTTP integration still needs verification.
+
+### Entry 9 — Progress Test Convention Corrections
+- **Tool:** OpenAI Codex.
+- **Objective:** Audit and enforce Given–When–Then, Test API and Object Mother usage.
+- **Prompt (faithful paraphrase):** Review the current AGENTS.md, move construction into When, centralize the invalid date fixture, normalize test names and qualify the in-memory Promise.all test.
+- **Results:** Audit findings and targeted test-only corrections across five files.
+- **Human involvement:** The user requested a read-only review before authorizing specific corrections.
+- **Verification:** Typecheck, build and Vitest passed with 50 tests and one skipped optional authentication PostgreSQL integration.
+- **Limitations:** The in-memory Promise.all test covers the double's synchronous merge and cannot establish database atomicity.
+
+### Entry 10 — Migration Audit and Composite Primary Key
+- **Tool:** OpenAI Codex.
+- **Objective:** Confirm the exact deployed primary key for GameLevel.
+- **Prompt (faithful paraphrase):** Inspect the reported missing key, reconcile Prisma and the pending SQL, and apply all migrations from scratch in a new disposable PostgreSQL instance.
+- **Results:** The audited checkout already contained GameLevel_pkey and Prisma @@id([gameId, levelId]). No SQL changes were needed.
+- **Human involvement:** The user reported the discrepancy and requested fresh verification before any development database deployment.
+- **Verification:** PostgreSQL pg_constraint confirmed GameLevel_pkey on gameId and levelId, in order. Typecheck, build and 102 tests passed, including level upserts.
+- **Limitations:** The discrepancy was not reproduced in the audited checkout. hexablock_dev was outside the verification scope.
+
+### Entry 11 — Swagger and Documentation Review
+- **Tool:** OpenAI Codex.
+- **Objective:** Publish the interactive API reference and reconcile the handover documentation with the backend.
+- **Prompt (faithful paraphrase):** Document implemented endpoints, errors and JWT scope; regenerate the Mermaid SVGs; append evidence-backed AI entries while preserving prior records.
+- **Results:** Self-hosted Swagger UI, OpenAPI 3.1, documentation tests, updated README, and three reconciled diagrams.
+- **Human involvement:** The user defined the closure scope and asked for faithful paraphrases and explicit verification limits. Further human edits are not documented.
+- **Verification:** Typecheck and build passed. Vitest passed 100 tests and skipped four opt-in PostgreSQL integrations because no test database URLs were set. Chrome headless rendered the public and protected operations from the compiled app. Mermaid CLI regenerated all three SVGs, and their XML and updated labels were checked.
+- **Limitations:** The specification describes the Express contract. End-to-end Flutter HTTP verification remains pending.
+
 ---
 
 ## 3. Critical Evaluation
@@ -55,4 +121,5 @@ This document tracks all generative AI usage in `hexablock-backend` in accordanc
   1. *CI failures on initial push:* Generated workflow assumed `pnpm-lock.yaml` existed for caching and lacked `esbuild` approval; fixed in commits `1bf8979` and `7b7ad48`.
   2. *Incomplete backend UML vs. Section 5.2:* Initial `backend_rest.mmd` omitted level creation/update (`UpsertLevelUseCase`), level listing (`ListLevelsUseCase`), `GetProgressUseCase`, `SubmitScoreUseCase`, completed-level/star fields on `ProgressRecord`, `IPasswordHasher`/`ITokenProvider`, AOP decorators, and a Clean Architecture layer diagram. Fixed in the updated UML suite.
   3. *Documentation compliance gaps:* Initial `README.md` was written in Spanish and missing mandatory sections; `AI_USAGE.md` was placed in `docs/` instead of the root and lacked prompt logs and critical evaluation. All corrected in this pass.
+- **Remaining limitations:** Client-submitted scores lack cryptographic verification. The level definition JSON schema still needs to be agreed with the Flutter team, and end-to-end HTTP integration between Flutter and the backend remains pending.
 - **Team Reflection on Productivity & Code Quality:** AI enabled rapid bootstrapping of a clean `createApp()` Express 5 + TypeScript + Vitest setup without coupling business logic to HTTP listeners. Pairing AI generation with specification-driven audits and automated CI checks ensured that missing API contracts and compliance requirements were caught early.
