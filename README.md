@@ -20,10 +20,11 @@
 - **Implemented Starter:** Node.js 22.18+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
 - **Authentication:** Prisma 7 + PostgreSQL, Argon2id password hashes, and HS256 JWTs. Swagger / OpenAPI (`/docs`) is planned.
 
-### Current Implementation Status (2026-12-11)
+### Current Implementation Status (2026-12-12)
 - **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/health.test.ts](tests/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
 - **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
-- **Next Sprints:** Progress sync, leaderboard submission/queries, generic level CRUD, and Swagger/OpenAPI docs.
+- **Sprint 2:** Authenticated progress sync and PostgreSQL persistence per user and game.
+- **Next Sprints:** Leaderboard submission/queries, generic level CRUD, and Swagger/OpenAPI docs.
 
 ---
 
@@ -58,8 +59,8 @@ The backend applies **Clean Architecture** with an **inward-only dependency rule
 | `GET` | `/health` | Public | Service health check (`{ success, data, message }`) | **Implemented** |
 | `POST` | `/auth/register` | Public | Register a new user account and issue JWT | **Implemented** |
 | `POST` | `/auth/login` | Public | Authenticate user and issue JWT | **Implemented** |
-| `GET` | `/progress?gameId=...` | JWT | Fetch user progress (`bestScore`, `completedLevels`, `starsByLevel`) | Planned |
-| `PUT` | `/progress` | JWT | Sync/upsert user progress scoped by `gameId` | Planned |
+| `GET` | `/progress?gameId=...` | JWT | Fetch user progress (`bestScore`, `completedLevels`, `starsByLevel`) | **Implemented** |
+| `PUT` | `/progress` | JWT | Sync/upsert user progress scoped by `gameId` | **Implemented** |
 | `POST` | `/leaderboard` | JWT | Submit a new score for `gameId` (and optional `levelId`) | Planned |
 | `GET` | `/leaderboard?gameId=...&levelId=...` | Public | Query top rankings filtered by `gameId` and optional `levelId` | Planned |
 | `GET` | `/levels?gameId=...` | Public | List generic level definitions for a variant | Planned |
@@ -90,7 +91,7 @@ server enforces email syntax and an 8-character minimum for registration.
 
 Malformed input returns 400, invalid credentials or Bearer tokens return 401,
 duplicate emails return 409, and unexpected failures return 500. These responses
-use `success: false` and `data: null`. For future protected routes, send
+use `success: false` and `data: null`. For protected routes, send
 `Authorization: Bearer <accessToken>`. The middleware assigns the verified JWT
 subject to `response.locals.userId`.
 
@@ -104,9 +105,47 @@ normalized emails, including concurrent registration attempts.
 while a standalone `DtoValidator` and `PrismaDriver` remain abstracted in the UML
 (implemented via Zod schemas in `AuthController` and Prisma Client backed by the
 PostgreSQL driver adapter). The error middleware handles HTTP error translation.
-Upcoming routes, OpenAPI and logging decorators remain planned. Progress, scores
-and levels will use the existing `gameId` dimension when their use cases and
-repositories are implemented.
+Progress uses the existing `gameId` dimension and logging decorator. Leaderboards,
+levels and OpenAPI remain planned.
+
+---
+
+## Progress in Postman
+
+Use a disposable PostgreSQL database for Sprint 2 verification. Point
+`DATABASE_URL` to that database and run `corepack pnpm exec prisma generate`
+and `corepack pnpm exec prisma migrate deploy` before starting the app.
+The progress migration is pending review for `hexablock_dev`.
+
+Register a player and use the returned `accessToken` as
+`Authorization: Bearer <accessToken>` for both progress requests.
+
+1. Send `GET http://localhost:3000/progress?gameId=hexa-lines`. A player
+   with no saved progress receives 200 with `success: true` and `data: null`.
+2. Send `PUT http://localhost:3000/progress` with `Content-Type: application/json`
+   and the payload below. The response returns 200 and the saved record in
+   `data`, including the authenticated `userId` and server-generated `updatedAt`.
+3. Repeat the update with a lower score or fewer stars, then send the GET
+   again. The server preserves the highest score, completed levels and the
+   highest star count per level. Another player or game has its own record.
+
+```json
+{
+  "gameId": "hexa-lines",
+  "bestScore": 120,
+  "completedLevels": ["level-1"],
+  "starsByLevel": { "level-1": 3 }
+}
+```
+
+The controller validates the payload with Zod and takes the identity from the
+verified JWT. Client-provided `userId` and `updatedAt` fields are ignored.
+Invalid data returns 400 and missing or invalid tokens return 401.
+
+PostgreSQL uses a composite primary key `(userId, gameId)` and a foreign key to
+`User`. Each write reads, merges and stores the progress inside a serializable
+transaction. Serialization conflicts and competing inserts retry the whole
+transaction up to four times. The domain defines the merge rules.
 
 ---
 
@@ -224,6 +263,12 @@ repository. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
 points to a disposable PostgreSQL database where the initial migration has
 been deployed. It inserts a test account and checks login through a new client
 connection and duplicate-email handling.
+
+The progress PostgreSQL integration test uses `PROGRESS_TEST_DATABASE_URL`.
+Point it to an isolated database named `hexablock_progress_test` where both
+migrations have been deployed. The test creates its own account, then uses two
+independent Prisma clients to submit competing inserts and updates over HTTP.
+Dispose of the test database after verification.
 
 ---
 

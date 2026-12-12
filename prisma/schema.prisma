@@ -12,4 +12,17 @@ model User {
   email        String   @unique
   passwordHash String
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  progress     PlayerProgress[]
+}
+
+model PlayerProgress {
+  userId          String   @db.Uuid
+  gameId          String
+  bestScore       BigInt
+  completedLevels String[]
+  starsByLevel    Json
+  updatedAt       DateTime @db.Timestamptz(3)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([userId, gameId])
 }
