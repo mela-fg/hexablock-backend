@@ -1,4 +1,30 @@
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+function getCurrentBranch(cmd) {
+  let targetDir = REPO_ROOT;
+  const dirMatch = String(cmd ?? '').match(/\bgit\s+-C\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i);
+  if (dirMatch) {
+    const rawDir = dirMatch[1] ?? dirMatch[2] ?? dirMatch[3];
+    targetDir = path.resolve(process.cwd(), rawDir);
+  }
+  try {
+    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: targetDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function isProtectedBranch(branch) {
+  return branch === 'main' || branch === 'master';
+}
 
 function respond(decision, reason) {
   const payload = reason ? { decision, reason } : { decision };
@@ -33,14 +59,24 @@ function findSecret(text) {
 function checkCommand(cmd) {
   const text = String(cmd ?? '');
 
-  // Force-push policy: block --force / -f always; block --force-with-lease targeting main/master.
+  // Force-push & protected-branch push policy
   if (/\bgit\b[\s\S]*\bpush\b/i.test(text)) {
     const withoutLease = text.replace(/--force-with-lease(?:=\S+)?/g, '');
     if (/(?:^|\s)(?:--force|-f)(?:\s|$)/.test(withoutLease)) {
       return 'Blocked destructive git push (--force / -f). Use --force-with-lease on feature branches only.';
     }
-    if (/--force-with-lease/.test(text) && /\b(?:main|master)\b/.test(text)) {
-      return 'Blocked force-push (--force-with-lease) targeting protected branch main/master.';
+    if (/(?:^|\s|:)(?:refs\/heads\/)?(?:main|master)(?:\s|$)/i.test(text)) {
+      return 'Blocked direct git push targeting protected branch main/master. Push a feature branch and open a Pull Request instead.';
+    }
+    const afterPush = text.replace(/^[\s\S]*?\bgit\b[\s\S]*?\bpush\b/i, '').trim();
+    const nonFlagArgs = afterPush
+      .split(/\s+/)
+      .filter((tok) => tok && !tok.startsWith('-'));
+    if (nonFlagArgs.length <= 1) {
+      const branch = getCurrentBranch(text);
+      if (isProtectedBranch(branch)) {
+        return `Blocked direct git push from protected branch "${branch}". Switch to a feature branch and open a Pull Request instead.`;
+      }
     }
   }
 
@@ -50,8 +86,14 @@ function checkCommand(cmd) {
   if (/\bgit\b[\s\S]*\bclean\s+-[a-z]*f/i.test(text)) {
     return 'Blocked destructive git clean -f.';
   }
-  if (/\bgit\b[\s\S]*\bcommit\b[\s\S]*--no-verify\b/i.test(text)) {
-    return 'Blocked git commit --no-verify (pre-commit guardrails must run).';
+  if (/\bgit\b[\s\S]*\bcommit\b/i.test(text)) {
+    if (/--no-verify\b/i.test(text)) {
+      return 'Blocked git commit --no-verify (pre-commit guardrails must run).';
+    }
+    const branch = getCurrentBranch(text);
+    if (isProtectedBranch(branch)) {
+      return `Blocked direct git commit on protected branch "${branch}". Create and switch to a dedicated branch first (e.g., git checkout -b feat/<slug>).`;
+    }
   }
   if (/\bgit\b[\s\S]*\badd\b[\s\S]*(?:^|\s|\/|\\)\.env(?:\s|$)/i.test(text)) {
     return 'Blocked staging .env file.';
