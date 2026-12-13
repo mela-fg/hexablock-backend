@@ -1,6 +1,11 @@
 # HexaBlock Backend — Node.js / TypeScript API Agent Guidelines
 
-Stack: **Node.js 22+**, **TypeScript (ESM)**, **Express 5**, **pnpm**, **Zod**, **Vitest**, **Supertest** (planned: Prisma + PostgreSQL, JWT, bcrypt/argon2, Swagger/OpenAPI).
+Stack: **Node.js 22+**, **TypeScript 6 (ESM)**, **Express 5**, **pnpm**, **Prisma 7 + PostgreSQL**, **Zod 4**, **Argon2**, **JWT**, **Swagger/OpenAPI**, **Vitest**, **Supertest**.
+
+## Spec-Driven SSOT (`docs/specs/`)
+- **Requirements:** `docs/specs/requirements_catalog.md` (`FR-045`–`FR-050`, `FR-052`, `NFR-002`–`NFR-010`, `C-003`–`C-013`)
+- **Domain Glossary:** `docs/specs/entity_model.md` (Prisma ER diagram, domain invariants, cross-repo mapping)
+- **Use Cases:** `docs/specs/usecases/UC-B##.md` (read before implementing or modifying behavior; see `.agents/rules/` & `.agents/skills/`)
 
 ## Layer Structure (`src/`)
 1. `src/domain/`: Entities and domain contracts (`GameId`, `User`, `ProgressRecord`, `LevelRecord`, `ScoreRecord`) with zero Express or Prisma imports.
