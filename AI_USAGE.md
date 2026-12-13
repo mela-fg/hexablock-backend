@@ -119,6 +119,14 @@ The entries below draw on the available conversation and verification logs. Inde
 - **Results:** Standalone backend `requirements_catalog.md` (`FR-045`–`FR-050`, `FR-052`, `NFR`s, `C-011`–`C-013`), `entity_model.md` (Prisma ER diagram, domain invariants, cross-repo mapping), 7 executable UC specs (`UC-B01`..`UC-B07`), and typed `ValidationError` in `GetLeaderboardUseCase`, `GetLevelUseCase`, `GetProgressUseCase`, and `ListLevelsUseCase`.
 - **Verification:** Verified structural traceability across `requirements_catalog.md`, `entity_model.md`, `UC-B01`..`UC-B07`, and `src/application/use_cases/*` (`node_modules` not installed in local shell; full `pnpm typecheck`, `pnpm test`, and `pnpm build` run in CI / local dev setup).
 
+### Entry 13 — Agentic Engineering Harness: `.agents/` Rules, Skills & 3-Layer Deterministic Guardrails
+- **Tool:** Antigravity (Gemini)
+- **Objective:** Implement Steps 2–5 of the Agentic Engineering + Spec-Driven methodology: scoped `.agents/rules/`, procedural `.agents/skills/`, and zero-dependency Node.js deterministic guardrails at agent runtime (`.agents/hooks.json`), local commits (`.githooks/pre-commit`), and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Prompt (faithful paraphrase):** *"Propose and implement Steps 2 & 3 (`.agents/rules/` and `.agents/skills/`) and Step 5 (deterministic guardrails across `.agents/hooks.json`, `.githooks/pre-commit`, and `.github/workflows/ci.yml`) without generating false positives in backend Vitest tests."*
+- **Results:** 4 rules in `.agents/rules/`, 3 skills in `.agents/skills/`, strict protojson `PreToolUse` hook (`.agents/hooks.json` + `.agents/scripts/pre_tool_guard.mjs`), full-repository scanner (`.agents/scripts/check_guardrails.mjs` covering `.env`/secrets, Clean Architecture boundaries, `UC-B06` `/levels` write-route non-exposure, and `it`/`it.each` `should_` test naming), `.githooks/pre-commit`, and CI check in `.github/workflows/ci.yml`.
+- **Human involvement:** Team approved all three checkpoints across both repositories and selected the recommended force-push policy (`--force-with-lease` allowed only on non-`main`/`master` branches).
+- **Verification:** `node .agents/scripts/check_guardrails.mjs` passed across all 91 TypeScript files and 19 Vitest suites (`0` errors), and 8 simulated `PreToolUse` allow/deny hook assertions passed.
+
 ---
 
 ## 3. Critical Evaluation

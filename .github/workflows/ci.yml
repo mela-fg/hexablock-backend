@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node .agents/scripts/check_guardrails.mjs
       # Cache is enabled after pnpm-lock.yaml is committed.
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm typecheck
