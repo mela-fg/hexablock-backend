@@ -20,6 +20,9 @@ Stack: **Node.js 22+**, **TypeScript 6 (ESM)**, **Express 5**, **pnpm**, **Prism
 - **Progress & Scores:** `ProgressRecord` must track `bestScore`, `completedLevels`, and `starsByLevel`; leaderboard supports both reading (`GET /leaderboard`) and submitting (`POST /leaderboard`).
 - **Response Envelope & Security:** Keep consistent JSON responses (`{ success, data, message }`), proper HTTP error codes, `helmet`, `cors`, JWT protection on user routes, and Swagger/OpenAPI docs (`/docs`).
 
+## Git Branch & PR Workflow
+- **No Direct Commits to `main`:** Never commit or push directly to `main`/`master`. Always check `git branch --show-current` first and work on a dedicated semantic branch (`feat/<slug>`, `fix/<slug>`, `refactor/<slug>`, `test/<slug>`, `docs/<slug>`, `chore/<slug>`), then open a Pull Request targeting `main` (see `.agents/rules/git-branch-workflow.md`).
+
 ## Required Verification Commands
 Run before opening or merging any PR:
 - `pnpm typecheck`
