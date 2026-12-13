@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { PostgresScoreRepositoryApiTest } from './api/postgres_score_repository_api_test.js';
+import { PostgresScoreRepositoryApiTest } from '../api/postgres_score_repository_api_test.js';
 
 const connectionString = process.env.LEADERBOARD_TEST_DATABASE_URL;
 

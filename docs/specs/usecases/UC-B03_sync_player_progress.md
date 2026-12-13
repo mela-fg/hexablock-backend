@@ -36,4 +36,4 @@
 - Every `IProgressRepository.upsert` implementation (`PostgresProgressRepository`, `InMemoryProgressRepository`) must enforce `ProgressRecord.merge` semantics.
 
 ## Verification Criteria
-- `tests/progress_record.test.ts`, `tests/get_progress_use_case.test.ts`, `tests/upsert_progress_use_case.test.ts`, `tests/progress_http.test.ts`, `tests/progress_postgres.test.ts`.
+- `tests/unit/progress_record.test.ts`, `tests/unit/get_progress_use_case.test.ts`, `tests/unit/upsert_progress_use_case.test.ts`, `tests/unit/progress_http.test.ts`, `tests/integration/progress_postgres.test.ts`.

@@ -27,8 +27,8 @@
 - New or higher-versioned level JSON definitions become immediately readable via `GET /levels` and `GET /levels/:id` (`UC-B05`) without releasing a new Flutter APK.
 
 ## Business Rules
-- Until dedicated administrator RBAC is introduced, level write routes are never exposed on the public Express router (`tests/levels_http.test.ts`).
+- Until dedicated administrator RBAC is introduced, level write routes are never exposed on the public Express router (`tests/unit/levels_http.test.ts`).
 - `version` is strictly monotonically increasing per `(gameId, levelId)`.
 
 ## Verification Criteria
-- `tests/level_record.test.ts`, `tests/levels_postgres.test.ts`, `tests/levels_http.test.ts`.
+- `tests/unit/level_record.test.ts`, `tests/integration/levels_postgres.test.ts`, `tests/unit/levels_http.test.ts`.

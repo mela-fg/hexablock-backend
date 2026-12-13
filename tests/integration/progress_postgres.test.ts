@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { ProgressPostgresApiTest } from './api/progress_postgres_api_test.js';
+import { ProgressPostgresApiTest } from '../api/progress_postgres_api_test.js';
 
 const connectionString = process.env.PROGRESS_TEST_DATABASE_URL;
 

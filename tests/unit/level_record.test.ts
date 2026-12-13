@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { LevelRecordApiTest } from './api/level_record_api_test.js';
+import { LevelRecordApiTest } from '../api/level_record_api_test.js';
 
 it('should_preserve_definition_when_input_contains_nested_json', () => {
   // Given

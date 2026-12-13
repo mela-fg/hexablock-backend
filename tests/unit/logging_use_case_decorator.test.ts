@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 
-import { LoggingUseCaseDecoratorApiTest } from './api/logging_use_case_decorator_api_test.js';
+import { LoggingUseCaseDecoratorApiTest } from '../api/logging_use_case_decorator_api_test.js';
 
 describe('LoggingUseCaseDecorator (SOLID AOP)', () => {
   it('should_log_execution_and_timing_when_inner_use_case_succeeds', async () => {

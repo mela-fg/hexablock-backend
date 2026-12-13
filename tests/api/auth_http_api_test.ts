@@ -1,63 +1,45 @@
 import express, { type Express } from 'express';
 import request, { type Response } from 'supertest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 
-import type { ILogger } from '../../src/adapters/logging/i_logger.js';
 import { AuthMiddleware } from '../../src/adapters/middleware/auth_middleware.js';
 import { errorMiddleware } from '../../src/adapters/middleware/error_middleware.js';
 import { createApp } from '../../src/app.js';
-import { ConflictError } from '../../src/application/auth_errors.js';
 import type { AuthRequest } from '../../src/application/models/auth_request.js';
 import type { IUserRepository } from '../../src/application/ports/i_user_repository.js';
-import type { User } from '../../src/domain/user.js';
-import { Argon2PasswordHasher } from '../../src/infrastructure/security/argon2_password_hasher.js';
 import { JwtTokenProvider } from '../../src/infrastructure/security/jwt_token_provider.js';
+import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
+import {
+  FailingUserRepository,
+  InMemoryUserRepository,
+} from '../doubles/in_memory_user_repository.js';
+import { SpyLogger } from '../doubles/spy_logger.js';
 import { AuthMother, type JwtTamperCondition } from '../mothers/auth_mother.js';
-
-class MemoryUsers implements IUserRepository {
-  private readonly users = new Map<string, User>();
-
-  async findByEmail(email: string): Promise<User | null> {
-    return this.users.get(email) ?? null;
-  }
-
-  async save(user: User): Promise<User> {
-    if (this.users.has(user.email)) {
-      throw new ConflictError('Email already registered');
-    }
-    this.users.set(user.email, user);
-    return user;
-  }
-}
-
-class FailingUsers extends MemoryUsers {
-  override async findByEmail(): Promise<never> {
-    throw new Error('Database connection details');
-  }
-}
 
 /**
  * Test API builder for HTTP authentication endpoints and Bearer middleware.
  */
 export class AuthHttpApiTest {
   private app!: Express;
-  private users!: MemoryUsers;
+  private users!: IUserRepository;
+  private hasher!: FakePasswordHasher;
   private secret!: string;
   private tokens!: JwtTokenProvider;
-  private logger!: ILogger;
+  private logger!: SpyLogger;
   private registeredUserId: string | undefined;
   private response!: Response;
   private concurrentResponses!: Response[];
   private bearerToken!: string;
 
-  private initApp(users = new MemoryUsers()): void {
+  private initApp(users: IUserRepository = new InMemoryUserRepository()): void {
     this.users = users;
+    this.hasher = new FakePasswordHasher();
     this.secret = AuthMother.jwtSecret();
     this.tokens = new JwtTokenProvider(this.secret, 3600);
-    this.logger = { info: vi.fn(), error: vi.fn() };
+    this.logger = new SpyLogger();
     this.app = createApp({
       users: this.users,
-      hasher: new Argon2PasswordHasher(),
+      hasher: this.hasher,
       tokens: this.tokens,
       logger: this.logger,
     });
@@ -68,7 +50,7 @@ export class AuthHttpApiTest {
   }
 
   given_failing_user_repository(): void {
-    this.initApp(new FailingUsers());
+    this.initApp(new FailingUserRepository());
   }
 
   async given_existing_registered_user(): Promise<void> {
@@ -151,11 +133,15 @@ export class AuthHttpApiTest {
         accessToken: expect.any(String),
       },
     });
-    expect(saved?.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(saved).not.toBeNull();
+    expect(saved?.passwordHash).not.toBe(AuthMother.defaultPassword);
+    await expect(
+      this.hasher.verify(AuthMother.defaultPassword, saved!.passwordHash),
+    ).resolves.toBe(true);
     expect(this.tokens.verify(this.response.body.data.accessToken)).toEqual({
       sub: saved?.id,
     });
-    expect(this.logger.info).toHaveBeenCalledWith(
+    expect(this.logger.infos).toContainEqual(
       expect.stringContaining('RegisterUserUseCase'),
     );
   }
@@ -187,7 +173,7 @@ export class AuthHttpApiTest {
     expect(this.tokens.verify(this.response.body.data.accessToken)).toEqual({
       sub: this.registeredUserId,
     });
-    expect(this.logger.info).toHaveBeenCalledWith(
+    expect(this.logger.infos).toContainEqual(
       expect.stringContaining('LoginUseCase'),
     );
   }
@@ -203,10 +189,11 @@ export class AuthHttpApiTest {
 
   then_should_log_error_and_mask_internal_details(): void {
     this.then_should_return_error(500, 'Internal server error');
-    expect(this.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('Failed LoginUseCase'),
-      expect.any(Error),
-    );
+    expect(JSON.stringify(this.response.body)).not.toContain('Database connection');
+    expect(this.logger.errors).toContainEqual({
+      message: expect.stringContaining('Failed LoginUseCase'),
+      error: expect.any(Error),
+    });
   }
 
   then_should_expose_verified_subject(expectedUserId = 'verified-user'): void {

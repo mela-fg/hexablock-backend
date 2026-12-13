@@ -1,11 +1,11 @@
 import { it } from 'vitest';
 
-import { LevelControllerApiTest } from './api/level_controller_api_test.js';
+import { LevelControllerApiTest } from '../api/level_controller_api_test.js';
 
 it('should_list_only_target_game_when_variants_share_a_level_id', async () => {
   // Given
   const api = new LevelControllerApiTest();
-  api.given_levels_for_two_variants();
+  await api.given_levels_for_two_variants();
 
   // When
   await api.when_listing();
@@ -17,7 +17,7 @@ it('should_list_only_target_game_when_variants_share_a_level_id', async () => {
 it('should_return_empty_list_when_game_has_no_levels', async () => {
   // Given
   const api = new LevelControllerApiTest();
-  api.given_levels_for_two_variants();
+  await api.given_levels_for_two_variants();
 
   // When
   await api.when_listing('hexa-merge');
@@ -29,7 +29,7 @@ it('should_return_empty_list_when_game_has_no_levels', async () => {
 it('should_return_matching_level_when_id_exists_in_multiple_variants', async () => {
   // Given
   const api = new LevelControllerApiTest();
-  api.given_levels_for_two_variants();
+  await api.given_levels_for_two_variants();
 
   // When
   await api.when_reading('hexa-sort');
@@ -41,7 +41,7 @@ it('should_return_matching_level_when_id_exists_in_multiple_variants', async () 
 it('should_return_not_found_when_id_exists_only_in_other_variants', async () => {
   // Given
   const api = new LevelControllerApiTest();
-  api.given_levels_for_two_variants();
+  await api.given_levels_for_two_variants();
 
   // When
   await api.when_reading('hexa-lines');
@@ -83,5 +83,5 @@ it.each(['post', 'put'] as const)('should_hide_%s_when_player_has_a_valid_jwt', 
   await api.when_requesting_write_with_player_jwt(method);
 
   // Then
-  api.then_should_not_expose_write();
+  await api.then_should_not_expose_write();
 });

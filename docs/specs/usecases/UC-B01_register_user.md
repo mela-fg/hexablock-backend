@@ -34,4 +34,4 @@
 - Minimum password length is **8 characters** (mirrored by frontend `UC-051`).
 
 ## Verification Criteria
-- `tests/register_user_use_case.test.ts`, `tests/auth_http.test.ts`, `tests/auth_postgres.test.ts`.
+- `tests/unit/register_user_use_case.test.ts`, `tests/unit/auth_http.test.ts`, `tests/unit/argon2_password_hasher.test.ts`, `tests/integration/auth_postgres.test.ts`.

@@ -34,4 +34,4 @@
 - Both endpoints are public so guest players can download level definitions offline/unauthenticated.
 
 ## Verification Criteria
-- `tests/levels_http.test.ts`, `tests/levels_postgres.test.ts`, `tests/level_record.test.ts`.
+- `tests/unit/levels_http.test.ts`, `tests/integration/levels_postgres.test.ts`, `tests/unit/level_record.test.ts`.

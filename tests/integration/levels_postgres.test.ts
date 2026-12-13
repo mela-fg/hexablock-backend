@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { PostgresLevelRepositoryApiTest } from './api/postgres_level_repository_api_test.js';
+import { PostgresLevelRepositoryApiTest } from '../api/postgres_level_repository_api_test.js';
 
 const connectionString = process.env.LEVEL_TEST_DATABASE_URL;
 

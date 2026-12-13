@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { AuthPostgresApiTest } from './api/auth_postgres_api_test.js';
+import { AuthPostgresApiTest } from '../api/auth_postgres_api_test.js';
 
 const connectionString = process.env.AUTH_TEST_DATABASE_URL;
 

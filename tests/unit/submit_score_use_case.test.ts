@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 
-import { SubmitScoreUseCaseApiTest } from './api/submit_score_use_case_api_test.js';
+import { SubmitScoreUseCaseApiTest } from '../api/submit_score_use_case_api_test.js';
 
 it('should_persist_and_return_score_when_submitted', async () => {
   // Given
@@ -11,5 +11,5 @@ it('should_persist_and_return_score_when_submitted', async () => {
   await api.when_submitting();
 
   // Then
-  api.then_should_persist_and_return_score();
+  await api.then_should_persist_and_return_score();
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, it } from 'vitest';
 
-import { RegisterUserUseCaseApiTest } from './api/register_user_use_case_api_test.js';
+import { RegisterUserUseCaseApiTest } from '../api/register_user_use_case_api_test.js';
 
 describe('RegisterUserUseCase', () => {
   let api: RegisterUserUseCaseApiTest;
@@ -22,7 +22,7 @@ describe('RegisterUserUseCase', () => {
 
   it('should_reject_registration_when_email_already_exists', async () => {
     // Given
-    api.given_existing_registered_email();
+    await api.given_existing_registered_email();
 
     // When
     api.when_executing();

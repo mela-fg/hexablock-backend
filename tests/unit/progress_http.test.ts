@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 
-import { ProgressHttpApiTest } from './api/progress_http_api_test.js';
-import { ProgressMother } from './mothers/progress_mother.js';
+import { ProgressHttpApiTest } from '../api/progress_http_api_test.js';
+import { ProgressMother } from '../mothers/progress_mother.js';
 
 describe('ProgressHttp', () => {
   it('should_return_null_when_progress_is_missing', async () => {

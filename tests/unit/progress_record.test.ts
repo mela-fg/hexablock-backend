@@ -1,9 +1,9 @@
 import { describe, it } from 'vitest';
 
-import { GameId } from '../src/domain/game_id.js';
-import type { ProgressRecordData } from '../src/domain/progress_record.js';
-import { ProgressRecordApiTest } from './api/progress_record_api_test.js';
-import { ProgressMother } from './mothers/progress_mother.js';
+import { GameId } from '../../src/domain/game_id.js';
+import type { ProgressRecordData } from '../../src/domain/progress_record.js';
+import { ProgressRecordApiTest } from '../api/progress_record_api_test.js';
+import { ProgressMother } from '../mothers/progress_mother.js';
 
 describe('ProgressRecord', () => {
   it.each([

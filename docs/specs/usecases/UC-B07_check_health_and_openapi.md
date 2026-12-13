@@ -31,4 +31,4 @@
 - Every HTTP JSON response across the API uses the uniform `{ success: boolean, data: T | null, message: string }` envelope (`NFR-010`).
 
 ## Verification Criteria
-- `tests/health.test.ts`, `tests/openapi_docs.test.ts`.
+- `tests/unit/health.test.ts`, `tests/unit/openapi_spec.test.ts`, `tests/integration/openapi_docs.test.ts`.

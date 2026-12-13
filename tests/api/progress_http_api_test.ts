@@ -2,9 +2,11 @@ import request, { type Response } from 'supertest';
 import { expect } from 'vitest';
 
 import { createApp } from '../../src/app.js';
-import { Argon2PasswordHasher } from '../../src/infrastructure/security/argon2_password_hasher.js';
 import { JwtTokenProvider } from '../../src/infrastructure/security/jwt_token_provider.js';
+import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
 import { InMemoryProgressRepository } from '../doubles/in_memory_progress_repository.js';
+import { InMemoryUserRepository } from '../doubles/in_memory_user_repository.js';
+import { SpyLogger } from '../doubles/spy_logger.js';
 import { AuthMother } from '../mothers/auth_mother.js';
 import { ProgressMother } from '../mothers/progress_mother.js';
 
@@ -12,11 +14,11 @@ export class ProgressHttpApiTest {
   private readonly tokens = new JwtTokenProvider(AuthMother.jwtSecret(), 3600);
   private readonly progress = new InMemoryProgressRepository();
   private readonly app = createApp({
-    users: { findByEmail: async () => null, save: async (user) => user },
-    hasher: new Argon2PasswordHasher(),
+    users: new InMemoryUserRepository(),
+    hasher: new FakePasswordHasher(),
     tokens: this.tokens,
     progress: this.progress,
-    logger: { info() {}, error() {} },
+    logger: new SpyLogger(),
   });
   private response!: Response;
   private readonly owner = ProgressMother.query().userId;

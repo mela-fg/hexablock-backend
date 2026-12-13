@@ -22,7 +22,7 @@
 - **API reference:** OpenAPI 3.1 JSON and self-hosted Swagger UI.
 
 ### Current Implementation Status (2026-12-12)
-- **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/health.test.ts](tests/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
+- **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/unit/health.test.ts](tests/unit/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
 - **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
 - **Sprint 2:** Authenticated progress sync and PostgreSQL persistence per user and game.
 - **Leaderboards:** Authenticated score submission and public rankings by game or level.
@@ -325,13 +325,13 @@ All tests follow **Given-When-Then** (`// Given` / `// When` / `// Then`), **Tes
 
 ```bash
 corepack pnpm typecheck
+corepack pnpm test:unit
+corepack pnpm test:integration
 corepack pnpm test
 corepack pnpm build
 ```
 
-The typecheck includes tests. Supertest covers health, authentication, progress,
-rankings, levels, and the Swagger/OpenAPI routes. Authentication HTTP tests use
-real Argon2id and JWTs with an in-memory user repository. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
+The typecheck includes tests. Suites are separated into fast isolated unit suites (`tests/unit/`) and shared-dependency integration suites (`tests/integration/`). Supertest covers health, authentication, progress, rankings, levels, and the Swagger/OpenAPI routes. Authentication HTTP unit tests use deterministic in-memory fakes (`FakePasswordHasher`, `InMemoryUserRepository`) and JWTs, while `Argon2PasswordHasher` is verified in its own dedicated unit suite. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
 points to a disposable PostgreSQL database where the initial migration has
 been deployed. It inserts a test account and checks login through a new client
 connection and duplicate-email handling.

@@ -32,4 +32,4 @@
 - Error messages on `401` must never distinguish "email not found" from "wrong password".
 
 ## Verification Criteria
-- `tests/login_use_case.test.ts`, `tests/auth_http.test.ts`.
+- `tests/unit/login_use_case.test.ts`, `tests/unit/auth_http.test.ts`, `tests/unit/argon2_password_hasher.test.ts`.

@@ -127,6 +127,13 @@ The entries below draw on the available conversation and verification logs. Inde
 - **Human involvement:** Team approved all three checkpoints across both repositories and selected the recommended force-push policy (`--force-with-lease` allowed only on non-`main`/`master` branches).
 - **Verification:** `node .agents/scripts/check_guardrails.mjs` passed across all 91 TypeScript files and 19 Vitest suites (`0` errors), and 8 simulated `PreToolUse` allow/deny hook assertions passed.
 
+### Entry 14 — Khorikov Unit Test Refactor, Unit/Integration Suite Split & Shared In-Memory Fakes
+- **Tool:** Antigravity (Gemini)
+- **Objective:** Codify Khorikov's definition of a unit test (*"an automated test that verifies a unit of behavior, runs quickly, and does so in isolation from shared dependencies"*) in `AGENTS.md` and `.agents/rules/testing-standards.md`, and refactor the entire Vitest suite to enforce observable-behavior assertions, fast execution, and strict isolation from shared dependencies.
+- **Prompt (faithful paraphrase):** *"Enforce Khorikov's definition of a unit test ('an automated test that verifies a unit of behavior, runs quickly, and does so in isolation from shared dependencies') across the configuration files and refactor all tests in both repositories according to that definition."*
+- **Results:** Separated `tests/unit/` (16 fast, isolated suites, 103 tests) from `tests/integration/` (5 suites: local `swagger-ui-dist` disk asset serving + 4 env-gated PostgreSQL/Prisma suites), added `vitest.config.ts` and `test:unit` / `test:integration` scripts, consolidated shared test doubles under `tests/doubles/` (`InMemoryUserRepository`, `InMemoryProgressRepository`, `InMemoryScoreRepository`, `InMemoryLevelRepository`, `FakePasswordHasher`, `FakeTokenProvider`, `SpyLogger`), replaced `vi.fn()` mock call-count checks on managed collaborators with state-based fake assertions, isolated `Argon2PasswordHasher` into its own focused unit suite (`tests/unit/argon2_password_hasher.test.ts`), and synced spec/README test paths.
+- **Verification:** `node .agents/scripts/check_guardrails.mjs` passed across 101 TypeScript files and 21 test suites (`0` errors); `tsc --noEmit -p tsconfig.test.json` and `tsc -p tsconfig.json` passed (`0` errors); `vitest run tests/unit` passed `103/103` tests in `4.17s` (more than 2x faster than the prior `8.61s` run), and full `vitest run` passed `104` tests with `4` skipped PostgreSQL integrations.
+
 ---
 
 ## 3. Critical Evaluation

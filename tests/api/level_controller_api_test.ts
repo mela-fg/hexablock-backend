@@ -1,35 +1,31 @@
 import request, { type Response } from 'supertest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 
 import { createApp } from '../../src/app.js';
-import type { ILevelRepository } from '../../src/application/ports/i_level_repository.js';
 import { GameId } from '../../src/domain/game_id.js';
-import type { LevelRecord } from '../../src/domain/level_record.js';
-import { Argon2PasswordHasher } from '../../src/infrastructure/security/argon2_password_hasher.js';
 import { JwtTokenProvider } from '../../src/infrastructure/security/jwt_token_provider.js';
+import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
+import { InMemoryLevelRepository } from '../doubles/in_memory_level_repository.js';
+import { InMemoryUserRepository } from '../doubles/in_memory_user_repository.js';
+import { SpyLogger } from '../doubles/spy_logger.js';
 import { AuthMother } from '../mothers/auth_mother.js';
 import { LevelMother } from '../mothers/level_mother.js';
 
 export class LevelControllerApiTest {
-  private readonly fixtures: LevelRecord[] = [];
-  private readonly levels: ILevelRepository = {
-    listByGame: vi.fn(async (gameId) => this.fixtures.filter((level) => level.gameId === gameId)),
-    get: vi.fn(async (gameId, levelId) =>
-      this.fixtures.find((level) => level.gameId === gameId && level.levelId === levelId) ?? null),
-    upsert: vi.fn(),
-  };
+  private readonly levels = new InMemoryLevelRepository();
   private readonly tokens = new JwtTokenProvider(AuthMother.jwtSecret(), 3600);
   private readonly app = createApp({
-    users: { findByEmail: async () => null, save: async (user) => user },
-    hasher: new Argon2PasswordHasher(),
+    users: new InMemoryUserRepository(),
+    hasher: new FakePasswordHasher(),
     tokens: this.tokens,
     levels: this.levels,
-    logger: { info() {}, error() {} },
+    logger: new SpyLogger(),
   });
   private response!: Response;
 
-  given_levels_for_two_variants(): void {
-    this.fixtures.push(LevelMother.record(), LevelMother.record({ gameId: GameId.hexaSort, version: 2 }));
+  async given_levels_for_two_variants(): Promise<void> {
+    await this.levels.upsert(LevelMother.record());
+    await this.levels.upsert(LevelMother.record({ gameId: GameId.hexaSort, version: 2 }));
   }
 
   async when_listing(gameId: string = LevelMother.query().gameId): Promise<void> {
@@ -70,8 +66,8 @@ export class LevelControllerApiTest {
     expect(this.response.body).toEqual({ success: false, data: null, message });
   }
 
-  then_should_not_expose_write(): void {
+  async then_should_not_expose_write(): Promise<void> {
     expect(this.response.status).toBe(404);
-    expect(this.levels.upsert).not.toHaveBeenCalled();
+    await expect(this.levels.listByGame(LevelMother.query().gameId)).resolves.toEqual([]);
   }
 }
