@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 
-import { RankingControllerApiTest } from './api/ranking_controller_api_test.js';
-import { ScoreMother } from './mothers/score_mother.js';
+import { RankingControllerApiTest } from '../api/ranking_controller_api_test.js';
+import { ScoreMother } from '../mothers/score_mother.js';
 
 describe('RankingController', () => {
   it.each([
@@ -18,7 +18,7 @@ describe('RankingController', () => {
     await api.when_submitting(ScoreMother.body({ gameId }));
 
     // Then
-    api.then_should_save_score_with_server_metadata();
+    await api.then_should_save_score_with_server_metadata();
   });
 
   it.each([

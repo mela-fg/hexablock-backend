@@ -37,4 +37,4 @@
 - Tie-breaking is strictly deterministic: earlier `achievedAt` wins ties on `score`, followed by ascending UUID `id`.
 
 ## Verification Criteria
-- `tests/submit_score_use_case.test.ts`, `tests/get_leaderboard_use_case.test.ts`, `tests/ranking_http.test.ts`, `tests/leaderboard_postgres.test.ts`.
+- `tests/unit/submit_score_use_case.test.ts`, `tests/unit/get_leaderboard_use_case.test.ts`, `tests/unit/ranking_http.test.ts`, `tests/integration/leaderboard_postgres.test.ts`.

@@ -1,6 +1,6 @@
 import { beforeEach, describe, it } from 'vitest';
 
-import { LoginUseCaseApiTest } from './api/login_use_case_api_test.js';
+import { LoginUseCaseApiTest } from '../api/login_use_case_api_test.js';
 
 describe('LoginUseCase', () => {
   let api: LoginUseCaseApiTest;
@@ -11,7 +11,7 @@ describe('LoginUseCase', () => {
 
   it('should_login_when_credentials_are_valid', async () => {
     // Given
-    api.given_valid_credentials();
+    await api.given_valid_credentials();
 
     // When
     api.when_executing();
@@ -33,7 +33,7 @@ describe('LoginUseCase', () => {
 
   it('should_reject_login_when_password_is_incorrect', async () => {
     // Given
-    api.given_wrong_password();
+    await api.given_wrong_password();
 
     // When
     api.when_executing();

@@ -1,23 +1,23 @@
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 
 import { LoggingUseCaseDecorator } from '../../src/adapters/aop/logging_use_case_decorator.js';
-import type { ILogger } from '../../src/adapters/logging/i_logger.js';
 import type { IUseCase } from '../../src/application/i_use_case.js';
+import { SpyLogger } from '../doubles/spy_logger.js';
 
 /**
  * Test API builder for [LoggingUseCaseDecorator].
  */
 export class LoggingUseCaseDecoratorApiTest {
-  private logger!: ILogger;
+  private logger!: SpyLogger;
   private decorator!: LoggingUseCaseDecorator<string, string>;
   private result: string | undefined;
   private executionPromise!: Promise<string>;
 
   given_successful_use_case(responseValue = 'ok'): void {
     this.result = undefined;
-    this.logger = { info: vi.fn(), error: vi.fn() };
+    this.logger = new SpyLogger();
     const inner: IUseCase<string, string> = {
-      execute: vi.fn(async () => responseValue),
+      execute: async () => responseValue,
     };
     this.decorator = new LoggingUseCaseDecorator(
       inner,
@@ -28,11 +28,11 @@ export class LoggingUseCaseDecoratorApiTest {
 
   given_failing_use_case(errorMessage = 'boom'): void {
     this.result = undefined;
-    this.logger = { info: vi.fn(), error: vi.fn() };
+    this.logger = new SpyLogger();
     const inner: IUseCase<string, string> = {
-      execute: vi.fn(async () => {
+      execute: async () => {
         throw new Error(errorMessage);
-      }),
+      },
     };
     this.decorator = new LoggingUseCaseDecorator(
       inner,
@@ -51,19 +51,21 @@ export class LoggingUseCaseDecoratorApiTest {
 
   then_should_log_execution_and_return(expectedResult = 'ok'): void {
     expect(this.result).toBe(expectedResult);
-    expect(this.logger.info).toHaveBeenCalledWith('Starting SampleUseCase');
-    expect(this.logger.info).toHaveBeenCalledWith(
+    expect(this.logger.infos).toEqual([
+      'Starting SampleUseCase',
       expect.stringMatching(/^Completed SampleUseCase in \d+ms$/),
-    );
-    expect(this.logger.error).not.toHaveBeenCalled();
+    ]);
+    expect(this.logger.errors).toEqual([]);
   }
 
   async then_should_log_error_and_rethrow(expectedMessage = 'boom'): Promise<void> {
     await expect(this.executionPromise).rejects.toThrow(expectedMessage);
-    expect(this.logger.info).toHaveBeenCalledWith('Starting SampleUseCase');
-    expect(this.logger.error).toHaveBeenCalledWith(
-      expect.stringMatching(/^Failed SampleUseCase after \d+ms$/),
-      expect.any(Error),
-    );
+    expect(this.logger.infos).toEqual(['Starting SampleUseCase']);
+    expect(this.logger.errors).toEqual([
+      {
+        message: expect.stringMatching(/^Failed SampleUseCase after \d+ms$/),
+        error: expect.any(Error),
+      },
+    ]);
   }
 }

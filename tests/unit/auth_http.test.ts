@@ -1,7 +1,7 @@
 import { beforeEach, describe, it } from 'vitest';
 
-import { AuthHttpApiTest } from './api/auth_http_api_test.js';
-import { AuthMother, type JwtTamperCondition } from './mothers/auth_mother.js';
+import { AuthHttpApiTest } from '../api/auth_http_api_test.js';
+import { AuthMother, type JwtTamperCondition } from '../mothers/auth_mother.js';
 
 describe('Authentication HTTP', () => {
   let api: AuthHttpApiTest;

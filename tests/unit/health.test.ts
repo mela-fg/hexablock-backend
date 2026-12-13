@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 
-import { HealthApiTest } from './api/health_api_test.js';
+import { HealthApiTest } from '../api/health_api_test.js';
 
 describe('GET /health', () => {
   it('should_return_ok_status_when_health_endpoint_is_called', async () => {

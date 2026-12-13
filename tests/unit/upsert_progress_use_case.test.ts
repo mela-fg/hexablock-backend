@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 
-import { UpsertProgressUseCaseApiTest } from './api/upsert_progress_use_case_api_test.js';
+import { UpsertProgressUseCaseApiTest } from '../api/upsert_progress_use_case_api_test.js';
 
 describe('UpsertProgressUseCase', () => {
   it('should_insert_progress_when_no_record_exists', async () => {

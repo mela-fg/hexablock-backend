@@ -1,7 +1,7 @@
 import { describe, it } from 'vitest';
 
-import { GameId } from '../src/domain/game_id.js';
-import { GetProgressUseCaseApiTest } from './api/get_progress_use_case_api_test.js';
+import { GameId } from '../../src/domain/game_id.js';
+import { GetProgressUseCaseApiTest } from '../api/get_progress_use_case_api_test.js';
 
 describe('GetProgressUseCase', () => {
   it('should_return_matching_progress_when_other_users_and_games_have_records', async () => {

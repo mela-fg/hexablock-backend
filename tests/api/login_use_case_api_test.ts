@@ -1,65 +1,52 @@
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 
 import type { AuthRequest } from '../../src/application/models/auth_request.js';
 import type { AuthResponse } from '../../src/application/models/auth_response.js';
-import type { IPasswordHasher } from '../../src/application/ports/i_password_hasher.js';
-import type {
-  ITokenProvider,
-  TokenPayload,
-} from '../../src/application/ports/i_token_provider.js';
-import type { IUserRepository } from '../../src/application/ports/i_user_repository.js';
 import { LoginUseCase } from '../../src/application/use_cases/login_use_case.js';
-import type { User } from '../../src/domain/user.js';
+import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
+import { FakeTokenProvider } from '../doubles/fake_token_provider.js';
+import { InMemoryUserRepository } from '../doubles/in_memory_user_repository.js';
 import { AuthMother } from '../mothers/auth_mother.js';
 
 /**
  * Test API builder for [LoginUseCase].
  */
 export class LoginUseCaseApiTest {
-  private users!: IUserRepository;
-  private hasher!: IPasswordHasher;
-  private tokens!: ITokenProvider;
+  private users!: InMemoryUserRepository;
+  private hasher!: FakePasswordHasher;
+  private tokens!: FakeTokenProvider;
   private useCase!: LoginUseCase;
   private requestPayload!: AuthRequest;
   private execution!: Promise<AuthResponse>;
 
-  private setupDependencies(options?: {
-    foundUser?: User | null;
-    passwordValid?: boolean;
-  }): void {
-    const foundUser =
-      options?.foundUser === undefined ? AuthMother.user() : options.foundUser;
-    const passwordValid = options?.passwordValid ?? true;
-
-    this.users = {
-      findByEmail: vi.fn(async () => foundUser),
-      save: vi.fn(async (savedUser: User) => savedUser),
-    };
-    this.hasher = {
-      hash: vi.fn(async () => 'stored-hash'),
-      verify: vi.fn(async () => passwordValid),
-    };
-    this.tokens = {
-      sign: vi.fn(() => 'token-123'),
-      verify: vi.fn((): TokenPayload => AuthMother.tokenPayload()),
-    };
+  private setupDependencies(): void {
+    this.users = new InMemoryUserRepository();
+    this.hasher = new FakePasswordHasher();
+    this.tokens = new FakeTokenProvider();
     this.useCase = new LoginUseCase(this.users, this.hasher, this.tokens);
   }
 
-  given_valid_credentials(): void {
+  private async seedRegisteredUser(password = 'SecurePass123'): Promise<void> {
+    const passwordHash = await this.hasher.hash(password);
+    await this.users.save(AuthMother.user({ passwordHash }));
+  }
+
+  async given_valid_credentials(): Promise<void> {
     this.setupDependencies();
+    await this.seedRegisteredUser('SecurePass123');
     this.requestPayload = AuthMother.validRequest();
   }
 
   given_missing_user(): void {
-    this.setupDependencies({ foundUser: null });
+    this.setupDependencies();
     this.requestPayload = AuthMother.validRequest({
       email: 'unknown@example.com',
     });
   }
 
-  given_wrong_password(): void {
-    this.setupDependencies({ passwordValid: false });
+  async given_wrong_password(): Promise<void> {
+    this.setupDependencies();
+    await this.seedRegisteredUser('SecurePass123');
     this.requestPayload = AuthMother.validRequest({
       email: AuthMother.defaultEmail,
       password: 'WrongPassword',
@@ -84,29 +71,19 @@ export class LoginUseCaseApiTest {
     const result = await this.execution;
     expect(result.userId).toBe('user-001');
     expect(result.email).toBe('player@example.com');
-    expect(result.accessToken).toBe('token-123');
-    expect(this.users.findByEmail).toHaveBeenCalledWith('player@example.com');
-    expect(this.hasher.verify).toHaveBeenCalledWith(
-      'SecurePass123',
-      'stored-hash',
-    );
-    expect(this.tokens.sign).toHaveBeenCalledWith({ sub: 'user-001' });
+    expect(this.tokens.verify(result.accessToken)).toEqual({ sub: 'user-001' });
     expect(result).not.toHaveProperty('passwordHash');
   }
 
   async then_should_reject_missing_user(): Promise<void> {
     await expect(this.execution).rejects.toThrow('Invalid email or password');
-    expect(this.hasher.verify).not.toHaveBeenCalled();
-    expect(this.tokens.sign).not.toHaveBeenCalled();
   }
 
   async then_should_reject_incorrect_password(): Promise<void> {
     await expect(this.execution).rejects.toThrow('Invalid email or password');
-    expect(this.tokens.sign).not.toHaveBeenCalled();
   }
 
   async then_should_reject_validation(expectedMessage: string): Promise<void> {
     await expect(this.execution).rejects.toThrow(expectedMessage);
-    expect(this.users.findByEmail).not.toHaveBeenCalled();
   }
 }

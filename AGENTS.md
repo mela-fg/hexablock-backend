@@ -23,5 +23,5 @@ Stack: **Node.js 22+**, **TypeScript 6 (ESM)**, **Express 5**, **pnpm**, **Prism
 ## Required Verification Commands
 Run before opening or merging any PR:
 - `pnpm typecheck`
-- `pnpm test` (Vitest + Supertest, naming `should_[expected_result]_when_[condition]`, **Given-When-Then** `// Given` / `// When` / `// Then`, **Test API** `[SUT]ApiTest` with `given_*`/`when_*`/`then_*`, and **Object Mother**)
+- `pnpm test` (Vitest + Supertest, naming `should_[expected_result]_when_[condition]`, **Given-When-Then** `// Given` / `// When` / `// Then`, **Test API** `[SUT]ApiTest` with `given_*`/`when_*`/`then_*`, and **Object Mother**; unit tests follow Khorikov's definition: "an automated test that verifies a unit of behavior, runs quickly, and does so in isolation from shared dependencies")
 - `pnpm build`
