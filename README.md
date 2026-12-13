@@ -302,13 +302,27 @@ Set `DATABASE_URL` in `.env` to a PostgreSQL database provisioned for this app. 
 
 ```bash
 pnpm exec prisma migrate deploy
+pnpm seed:levels
 pnpm dev
 ```
+
+`pnpm seed:levels` idempotently seeds all 15 **Hexa Fit** and 12 **Hexa Sort** level definitions from [prisma/seed_levels_catalog.json](prisma/seed_levels_catalog.json) via `UpsertLevelUseCase` (skipping levels already at the same or newer version).
 
 Verify the running service at `http://localhost:3000/health`. The incremental
 migrations create users, per-player progress, scores, and an initially empty
 level catalog, in that order. Use a fresh isolated PostgreSQL database for
-integration tests. Deployment to `hexablock_dev` remains pending review.
+integration tests.
+
+### Cloud Deployment (Render + Neon PostgreSQL)
+A ready-to-use Render Blueprint is provided in [render.yaml](render.yaml):
+1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its SSL connection string (`DATABASE_URL`).
+2. Connect the `hexablock-backend` repository on [Render](https://render.com) as a Blueprint (or Web Service using `render.yaml`).
+3. Set `DATABASE_URL` in Render's environment variables (`JWT_SECRET` is auto-generated).
+4. On boot, Render runs `prisma migrate deploy && pnpm seed:levels && pnpm start` and exposes automatic HTTPS at `https://<your-service>.onrender.com`.
+5. Build or run `hexablock-frontend` pointing to that URL:
+   ```bash
+   flutter run --dart-define=HEXABLOCK_API_BASE_URL=https://<your-service>.onrender.com
+   ```
 
 For production builds:
 
