@@ -158,6 +158,14 @@ The entries below draw on the available conversation and verification logs. Inde
 
 ---
 
+### Entry 18 — Final Cross-Repository Documentation Review (2026-12-14)
+
+- **Tool:** OpenAI Codex.
+- **Objective and request summary:** Reconcile both HexaBlock Suite README files with the current code, requirements, UML, and tooling. Align the structure and repository links while preserving the academic material and limiting edits to README and AI usage documentation.
+- **Result:** Reviewed the Express routes and OpenAPI contract, Prisma schema and migration history, package scripts, and Render Blueprint. Updated the API examples and status, PostgreSQL relational model, username backfill and rollout notes, Flutter catalog refresh and cache behavior, and patterns terminology.
+- **Human involvement:** The project team defined the scope, supplied prior local migration evidence, and retained ownership of the license and final review.
+- **Verification and limits:** Ran the repository guardrail script and checked README link targets and anchors locally. Reviewed install, run, and test commands against the repository configuration. This documentation pass did not run the application or test suites, build an APK, verify a hosted service, or connect to PostgreSQL.
+
 ## 3. Critical Evaluation
 
 - **Approximate Percentage of AI-Assisted Code & Docs:** ~85–90% of the initial starter boilerplate, CI setup, UML diagrams, and documentation were drafted with AI assistance, with human review and CI verification on every commit.

@@ -10,27 +10,50 @@
 
 ---
 
-## Description
+Companion repository: [HexaBlock frontend](https://github.com/mela-fg/hexablock-frontend).
+
+## Contents
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [API Endpoints](#api-endpoints)
+- [Interactive API Reference](#interactive-api-reference)
+- [Authentication in Postman](#authentication-in-postman)
+- [Progress in Postman](#progress-in-postman)
+- [Leaderboards in Postman](#leaderboards-in-postman)
+- [Level Definitions for Flutter](#level-definitions-for-flutter)
+- [Design Patterns](#design-patterns)
+- [SOLID Principles](#solid-principles)
+- [Aspect-Oriented Programming (AOP)](#aspect-oriented-programming-aop)
+- [PostgreSQL Relational Model](#postgresql-relational-model)
+- [Getting Started](#getting-started)
+- [Deployment](#deployment)
+- [Testing](#testing)
+- [AI Usage Documentation](#ai-usage-documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Overview
 
 `hexablock-backend` is the standalone Node.js + TypeScript + Express 5 service for **HexaBlock Suite**. It manages user accounts, per-variant progress (`gameId`), global/per-level leaderboards, and dynamic JSON level definitions so new levels can be added for **Hexa Fit** and **Hexa Sort** without shipping a new mobile client binary.
 
 > **Game-Rule Separation:** Game mechanics (hex geometry, line clears, cascades, merges) live exclusively in the Flutter engine (`hexablock-frontend`). The backend treats level definitions as a generic envelope parameterized by `gameId`.
 
 ### Technologies
-- **Runtime and tests:** Node.js 22.18+, TypeScript (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
+- **Runtime and tests:** Node.js (see prerequisites), TypeScript 6 (ESM), Express 5, `pnpm`, `helmet`, `cors`, `zod`, `dotenv`, Vitest, Supertest.
 - **Persistence and authentication:** Prisma 7 with its PostgreSQL driver adapter, Argon2id password hashes, and HS256 JWTs.
 - **API reference:** OpenAPI 3.1 JSON and self-hosted Swagger UI.
 
-### Current Implementation Status (2026-12-13)
-- **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/unit/health.test.ts](tests/unit/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
-- **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
-- **Sprint 2:** Authenticated progress sync and PostgreSQL persistence per user and game.
-- **Leaderboards:** Authenticated score submission and public rankings by game or level.
-- **Levels:** Public generic level reads, internal versioned writes, and idempotent 27-level catalog seeder (15 Hexa Fit + 12 Hexa Sort).
-- **API documentation:** interactive Swagger UI and downloadable OpenAPI JSON.
-- **Cloud Production Deployment:** Live on Render + Neon PostgreSQL (`https://hexablock-backend-ugom.onrender.com`) with automated Prisma migrations, level seeding, and end-to-end Flutter Android integration.
+### Features
 
----
+- Account registration with a required, unique username (FR-054), email/password login, and Bearer JWT authentication.
+- Authenticated progress sync per user and game, with a monotonic merge of scores, completed levels, and stars.
+- Authenticated score submission and public game or level rankings with player usernames.
+- Public reads for generic, versioned level definitions and an internal write use case.
+- Interactive Swagger UI and OpenAPI JSON.
+- Render deployment backed by Neon PostgreSQL, with automated migrations and a 27-level seed catalog.
+
+See the [requirements catalog](docs/specs/requirements_catalog.md) and [entity model](docs/specs/entity_model.md) for the application contracts.
 
 ## Architecture
 
@@ -98,10 +121,7 @@ Registration requires a username with 3 to 20 ASCII letters, digits, or undersco
 
 For `POST /auth/login`, send only `email` and `password`. Registration returns 201 and login returns 200. Both return
 `{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "username": "player_01", "accessToken": "<jwt>" }, "message": "..." }`.
-The Flutter credentials, session and gateway-port contracts were checked during
-authentication development, and live end-to-end HTTP integration with the Flutter
-Android client against Render and Neon PostgreSQL has been verified. The backend
-enforces email syntax and an 8-character minimum for registration.
+The Flutter client sends the same registration fields and reads the returned username on registration and login. The backend enforces email syntax and an 8-character minimum for registration. See the deployment entry in [AI_USAGE.md](AI_USAGE.md) for the earlier end-to-end Android verification.
 
 Malformed input returns 400, invalid credentials or Bearer tokens return 401,
 duplicate emails or usernames return 409, and unexpected failures return 500. These responses
@@ -112,8 +132,7 @@ subject to `response.locals.userId`.
 The app factory takes ports for the user repository, hasher and token provider.
 The server entrypoint supplies Prisma, Argon2id and JWT adapters. Argon2id was
 chosen for its memory cost. The server stores its salted hash and preserves the
-password exactly as supplied for hash verification. PostgreSQL enforces unique
-normalized emails, including concurrent registration attempts.
+password exactly as supplied for hash verification. PostgreSQL enforces unique normalized emails and usernames, including concurrent registration attempts.
 
 Controllers own their Zod schemas, and `errorMiddleware` translates known errors
 to the response envelope. Authentication, progress, ranking and level reads use
@@ -124,10 +143,7 @@ and the local documentation router.
 
 ## Progress in Postman
 
-Use a disposable PostgreSQL database for Sprint 2 verification. Point
-`DATABASE_URL` to that database and run `corepack pnpm exec prisma generate`
-and `corepack pnpm exec prisma migrate deploy` before starting the app.
-The progress migration is pending review for `hexablock_dev`.
+Start the API against a disposable database prepared in [Getting Started](#getting-started).
 
 Register a player and use the returned `accessToken` as
 `Authorization: Bearer <accessToken>` for both progress requests.
@@ -163,10 +179,7 @@ transaction up to four times. The domain defines the merge rules.
 
 ## Leaderboards in Postman
 
-Use a disposable PostgreSQL database for verification. With `DATABASE_URL`
-pointing to that database, run `corepack pnpm exec prisma generate`,
-`corepack pnpm exec prisma migrate deploy` and `corepack pnpm dev`.
-The leaderboard migration is pending review for `hexablock_dev`.
+Start the API against a disposable database prepared in [Getting Started](#getting-started).
 
 1. Register or log in and send `POST http://localhost:3000/leaderboard` with
    `Authorization: Bearer <accessToken>` and `Content-Type: application/json`.
@@ -214,11 +227,9 @@ The response uses `{ success, data, message }`. Error responses contain
 `success: false` and `data: null`. Each successful record carries
 `{ gameId, levelId, version, definition }`. The supported game IDs are
 `hexa-lines`, `hexa-fit`, `hexa-sort` and `hexa-merge`. The positive integer
-`version` distinguishes revisions of the same game and level. Flutter can use
-that pair as the cache key and refresh a cached definition when its version is
-older. The `definition` field is a JSON object with variant-specific fields.
+`version` distinguishes revisions of the same game and level. At startup, Flutter refreshes the Hexa Fit and Hexa Sort catalogs in the background. It persists new level IDs and newer definitions per game, retains its cache when offline or when the API returns an empty catalog, and falls back to bundled levels when no cached catalog is available. The `definition` field is a JSON object with variant-specific fields.
 The backend preserves its nested JSON and Flutter interprets it using the
-corresponding game engine. The migration creates the catalog without seed data.
+corresponding game engine. Migrations create the catalog empty. The optional seed command loads the bundled Fit and Sort catalogs.
 
 Level writes are internal through `UpsertLevelUseCase`. Publishing a level
 requires a trusted entry point because the project has no administrator
@@ -232,18 +243,18 @@ strictly greater. Equal and older versions raise `LevelVersionConflictError`.
 
 | Category | Pattern | Purpose in Backend | Status & Location |
 |---|---|---|---|
-| **Creational** | **Factory Method** | `createApp()` constructs an isolated, port-testable Express app without binding a TCP socket | **Implemented** ([src/app.ts](src/app.ts)) |
 | **Structural** | **Adapter** | Implements application repository/security ports over Prisma, Argon2id, and JWT libraries | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
 | **Structural** | **Decorator** | Applies logging, timing, and error reporting over `IUseCase<TReq, TRes>` | **Implemented** ([logging_use_case_decorator.ts](src/adapters/aop/logging_use_case_decorator.ts)) |
-| **Behavioral** | **Strategy** | Swaps `IPasswordHasher`, `ITokenProvider`, and repository adapters (e.g., in-memory vs. PostgreSQL) for integration tests | Implemented ([backend_rest.mmd](docs/uml/backend_rest.mmd)) |
 
 ---
+
+[createApp()](src/app.ts) is a standalone factory function and the composition root. GoF Factory Method requires a creator that delegates product creation to subclasses. Repository and security adapters are supplied through dependency injection.
 
 ## SOLID Principles
 
 1. **Single Responsibility Principle (SRP):** HTTP app wiring in [src/app.ts](src/app.ts) is separated from server startup (`src/server.ts`) so integration tests invoke `createApp()` without starting a network listener.
    ```ts
-   // src/app.ts — Application factory isolated from port binding
+   // Simplified sketch of app construction without port binding
    export function createApp() {
      const app = express();
      app.disable('x-powered-by');
@@ -262,7 +273,7 @@ strictly greater. Equal and older versions raise `LevelVersionConflictError`.
 
 ## Aspect-Oriented Programming (AOP)
 
-Cross-cutting concerns (request tracing, duration metrics, centralized exception translation) are designed using **SOLID Decorators** around `IUseCase<TRequest, TResponse>`:
+The logging decorator wraps `IUseCase<TRequest, TResponse>` to log execution, duration, and failures. HTTP error middleware translates failures into the response envelope. This simplified example illustrates the decorator:
 
 ```ts
 // Layer 3 AOP decorator wrapping any backend use case (src/adapters/aop/logging_use_case_decorator.ts)
@@ -289,68 +300,109 @@ export class LoggingUseCaseDecorator<TReq, TRes> implements IUseCase<TReq, TRes>
 
 ---
 
+## PostgreSQL Relational Model
+
+The [Prisma schema](prisma/schema.prisma) defines four application tables. Prisma manages its own migration history separately.
+
+```mermaid
+erDiagram
+    User ||--o{ PlayerProgress : owns
+    User ||--o{ PlayerScore : submits
+    User {
+        uuid id PK
+        string email UK
+        string username UK
+    }
+    PlayerProgress {
+        uuid userId PK, FK
+        string gameId PK
+    }
+    PlayerScore {
+        uuid id PK
+        uuid userId FK
+        string gameId
+        string levelId
+    }
+    GameLevel {
+        string gameId PK
+        string levelId PK
+        bigint version
+        jsonb definition
+    }
+```
+
+| Table | Keys and references | Stored data |
+|---|---|---|
+| `User` | UUID `id` primary key, unique `email` and `username` | Account credentials as `passwordHash`, plus `createdAt` |
+| `PlayerProgress` | Composite primary key `(userId, gameId)`, `userId` references `User.id` | `bestScore` (bigint), `completedLevels` (text array), `starsByLevel` (JSONB), `updatedAt` |
+| `PlayerScore` | UUID `id` primary key, `userId` references `User.id` | `gameId`, optional `levelId`, `score` (bigint), `achievedAt` |
+| `GameLevel` | Composite primary key `(gameId, levelId)` | `version` (bigint), `definition` (JSONB) |
+
+Both user foreign keys restrict deletes and cascade updates. Ranking indexes cover game and game-plus-level scopes. A score's optional `levelId` is a filter value with no foreign key to `GameLevel`. Rankings join `User` for the username.
+
 ## Getting Started
 
 ### Prerequisites
-- Node.js `22.18+` on the 22.x line, `24.11+` on the 24.x line, or `26+`
-- `pnpm` (`corepack enable`)
 
-### Installation & Local Run
+- Node.js 22.18+ on 22.x, 24.11+ on 24.x, or 26+.
+- Corepack and the pnpm version pinned by [package.json](package.json).
+- A PostgreSQL database provisioned for the API.
+
+### Installation and Local Run
+
 ```bash
-corepack enable
-pnpm install
+corepack pnpm install --frozen-lockfile
 cp .env.example .env
 ```
 
-Set `DATABASE_URL` in `.env` to a PostgreSQL database provisioned for this app. Set
-`JWT_SECRET` to the output of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
-`JWT_TTL_SECONDS` defaults to 3600. Install generates the Prisma client.
+In PowerShell use `Copy-Item .env.example .env`. Set `DATABASE_URL` in `.env` and generate a secret for `JWT_SECRET` using `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. The local defaults are port 3000 and a JWT lifetime of 3600 seconds. Installation generates the Prisma client.
+
+For a newly provisioned local database, apply the migrations, optionally seed levels, and start the API.
 
 ```bash
-pnpm exec prisma migrate deploy
-pnpm seed:levels
-pnpm dev
+corepack pnpm exec prisma migrate deploy
+corepack pnpm seed:levels
+corepack pnpm dev
 ```
 
-`pnpm seed:levels` idempotently seeds all 15 **Hexa Fit** and 12 **Hexa Sort** level definitions from [prisma/seed_levels_catalog.json](prisma/seed_levels_catalog.json) via `UpsertLevelUseCase` (skipping levels already at the same or newer version).
+The seed loads 15 Hexa Fit and 12 Hexa Sort definitions from [the seed catalog](prisma/seed_levels_catalog.json) through `UpsertLevelUseCase`, skipping equal and newer versions already stored. Check `http://localhost:3000/health` and `http://localhost:3000/docs`.
 
-Verify the running service at `http://localhost:3000/health`. The incremental
-migrations create users, per-player progress, scores, and an initially empty
-level catalog, in that order. Use a fresh isolated PostgreSQL database for
-integration tests.
+### Migration History and FR-054
 
-### Cloud Deployment (Render + Neon PostgreSQL)
-A ready-to-use Render Blueprint is provided in [render.yaml](render.yaml) (pinning `NODE_VERSION: "22.18.0"` and using `pnpm install --frozen-lockfile --prod=false` so `typescript`, `prisma`, and `tsx` remain available during build, migration, and seeding):
-1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its **direct** (non-`-pooler`) SSL connection string (`DATABASE_URL`).
-2. Connect the `hexablock-backend` repository on [Render](https://render.com) as a Blueprint (auto-deploys on `main`).
-3. Set `DATABASE_URL` in Render's environment variables (`JWT_SECRET` is auto-generated).
-4. On boot, Render runs `pnpm exec prisma migrate deploy && pnpm seed:levels && pnpm start`.
-5. **Live Production Service:** `https://hexablock-backend-ugom.onrender.com`
-   - Health check: `https://hexablock-backend-ugom.onrender.com/health`
-   - Swagger UI: `https://hexablock-backend-ugom.onrender.com/docs`
-   - Seeded levels: `https://hexablock-backend-ugom.onrender.com/levels?gameId=hexa-fit` (15) & `hexa-sort` (12)
-6. `hexablock-frontend` now defaults to `https://hexablock-backend-ugom.onrender.com` (and can still be overridden with `--dart-define=HEXABLOCK_API_BASE_URL=...`).
+The [migration history](prisma/migrations) contains five incremental migrations. The first four create users, progress, scores, and levels in that order. The [FR-054 migration](prisma/migrations/20261213000000_add_unique_username/migration.sql) backfills existing users with usernames made of `u` and a 16-digit hexadecimal ordinal ordered by UUID. It preserves UUIDs, emails, password hashes, and player relationships. PostgreSQL then enforces required lowercase usernames matching `^[a-z0-9_]{3,20}$` and uniqueness. New registrations supply their own username.
 
-For production builds:
+The team reported applying the baseline migrations and later FR-054 to its local development database. Each new environment tracks its own migration state. Coordinate client rollout with the migration and API update because registration requires the new field. Plan for a lock on the user table while existing rows are backfilled.
+
+## Deployment
+
+The Flutter client defaults to the [production API on Render](https://hexablock-backend-ugom.onrender.com), backed by [Neon PostgreSQL](https://neon.tech). Production references:
+
+- [Health check](https://hexablock-backend-ugom.onrender.com/health)
+- [Swagger UI](https://hexablock-backend-ugom.onrender.com/docs)
+- [OpenAPI JSON](https://hexablock-backend-ugom.onrender.com/openapi.json)
+- Seeded level catalogs for [Hexa Fit](https://hexablock-backend-ugom.onrender.com/levels?gameId=hexa-fit) and [Hexa Sort](https://hexablock-backend-ugom.onrender.com/levels?gameId=hexa-sort)
+
+To provision another service, use [render.yaml](render.yaml) as a Blueprint on [Render](https://render.com) and supply the direct (non-pooler) Neon SSL connection string as `DATABASE_URL`. The Blueprint pins Node.js 22.18.0, generates `JWT_SECRET`, and configures `/health` as the health check. The build installs pinned dependencies with `--prod=false` so TypeScript, Prisma, and tsx are available for compilation, migration, and seeding. Startup runs `pnpm exec prisma migrate deploy && pnpm seed:levels && pnpm start`.
+
+Override the API URL from the Flutter repository when testing another environment:
 
 ```bash
-pnpm build
-pnpm start
+flutter run --dart-define=HEXABLOCK_API_BASE_URL=https://your-service.onrender.com
 ```
 
----
+To run the compiled server locally against a prepared database:
 
-### FR-054 Migration
+```bash
+corepack pnpm build
+corepack pnpm start
+```
 
-The pending additive migration assigns existing users a deterministic username made of `u` and a 16-digit hexadecimal ordinal ordered by UUID. UUIDs, emails, credentials, and player data are preserved. The migration then enforces a non-null canonical format and a unique index. There is no default for future registrations.
-
-Coordinate the migration, backend deployment, and client rollout because registration now requires `username`. The migration takes a table lock and rewrites existing user rows, so review timing on a representative copy. Migrations, 27-level seeding, and live Flutter registration/session integration against Render and Neon PostgreSQL have since been deployed and verified.
-
-## Running Tests
+## Testing
 
 All tests follow **Given-When-Then** (`// Given` / `// When` / `// Then`), **Test API builders (`[SUT]ApiTest`)**, the **Object Mother** pattern, and the `should_[expected_result]_when_[condition]` naming convention:
 
 ```bash
+node .agents/scripts/check_guardrails.mjs
 corepack pnpm typecheck
 corepack pnpm test:unit
 corepack pnpm test:integration
@@ -358,24 +410,18 @@ corepack pnpm test
 corepack pnpm build
 ```
 
-The typecheck includes tests. Suites are separated into fast isolated unit suites (`tests/unit/`) and shared-dependency integration suites (`tests/integration/`). Supertest covers health, authentication, progress, rankings, levels, and the Swagger/OpenAPI routes. Authentication HTTP unit tests use deterministic in-memory fakes (`FakePasswordHasher`, `InMemoryUserRepository`) and JWTs, while `Argon2PasswordHasher` is verified in its own dedicated unit suite. The PostgreSQL integration test runs when `AUTH_TEST_DATABASE_URL`
-points to a disposable PostgreSQL database where the initial migration has
-been deployed. It inserts a test account and checks login through a new client
-connection and duplicate-email handling.
+The typecheck includes tests. Unit suites in `tests/unit/` include isolated use cases, adapters, and Supertest coverage for health, authentication, progress, rankings, levels, and Swagger/OpenAPI. Authentication HTTP tests use deterministic in-memory fakes. Argon2id has a dedicated test suite.
 
-The progress PostgreSQL integration test uses `PROGRESS_TEST_DATABASE_URL`.
-Point it to an isolated database named `hexablock_progress_test` where all
-migrations have been deployed. The test creates its own account, then uses two
-independent Prisma clients to submit competing inserts and updates over HTTP.
-The leaderboard integration test uses `LEADERBOARD_TEST_DATABASE_URL` pointing
-to the same disposable database name. It submits a score and reads both ranking
-scopes through a separate Prisma client. It checks the result cap and both tie
-breakers. The level integration test uses `LEVEL_TEST_DATABASE_URL` with the
-same isolated database name and verifies JSON persistence, variant isolation and
-competing version updates over separate connections. Provision a fresh database
-for a repeatable run.
+For PostgreSQL integration, provision disposable databases, apply **all five migrations** to each, and export the corresponding URLs in the test process environment.
 
----
+| Environment variable | Integration coverage |
+|---|---|
+| `AUTH_TEST_DATABASE_URL` | Registration, login across connections, and duplicate account fields |
+| `PROGRESS_TEST_DATABASE_URL` | Concurrent inserts and updates over independent Prisma connections |
+| `LEADERBOARD_TEST_DATABASE_URL` | Ranking scopes, result cap, and tie breakers |
+| `LEVEL_TEST_DATABASE_URL` | JSON persistence, game isolation, and competing version updates |
+
+Progress, leaderboard, and level integrations require the database name `hexablock_progress_test`. Use an isolated PostgreSQL instance or isolated databases on separate test instances when reusing that name. Suites with unset URLs are skipped. Keep integration tests away from persistent development or deployed databases.
 
 ## AI Usage Documentation
 
@@ -396,4 +442,4 @@ All generative AI tools, prompts, human modifications, and critical evaluation a
 
 ## License
 
-Pending team decision (MIT License recommended once confirmed by all team members).
+Pending team decision.
