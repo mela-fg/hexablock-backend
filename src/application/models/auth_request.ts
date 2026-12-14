@@ -1,5 +1,5 @@
 /**
- * Input credentials shared by registration and login use cases.
+ * Email and password credentials. Registration extends this contract.
  */
 export interface AuthRequest {
   email: string;

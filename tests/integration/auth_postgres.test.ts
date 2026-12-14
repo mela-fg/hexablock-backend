@@ -22,3 +22,20 @@ it.skipIf(!connectionString)(
     }
   },
 );
+
+// UC-B01 / FR-054
+it.skipIf(!connectionString)('should_reject_one_save_when_username_is_inserted_concurrently', async () => {
+  // Given
+  const api = new AuthPostgresApiTest();
+  api.given_postgres_connection(connectionString!);
+
+  try {
+    // When
+    await api.when_saving_the_same_username_on_two_connections();
+
+    // Then
+    api.then_should_report_one_username_conflict();
+  } finally {
+    await api.dispose();
+  }
+});

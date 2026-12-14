@@ -49,7 +49,8 @@ export class OpenApiSpecApiTest {
       for (const code of errors) {
         const failure = operation.responses[code].content['application/json'];
         expect(failure.schema.$ref).toBe('#/components/schemas/ErrorEnvelope');
-        expect(failure.example).toEqual({ success: false, data: null, message: expect.any(String) });
+        const examples = failure.example ? [failure.example] : Object.values<{ value: unknown }>(failure.examples).map(({ value }) => value);
+        for (const example of examples) expect(example).toEqual({ success: false, data: null, message: expect.any(String) });
       }
     }
     expect(paths['/health'].get.responses[200].content['application/json'].example).toEqual(this.health.body);

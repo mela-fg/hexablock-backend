@@ -19,8 +19,8 @@ export class SubmitScoreUseCaseApiTest {
     this.result = await this.useCase.execute(this.input);
   }
 
-  async then_should_persist_and_return_score(): Promise<void> {
+  then_should_persist_and_return_score(): void {
     expect(this.result).toEqual(this.input);
-    await expect(this.repository.query(this.input.gameId)).resolves.toEqual([this.input]);
+    expect(this.repository.all()).toEqual([this.input]);
   }
 }

@@ -5,6 +5,7 @@ import { GameId } from '../../src/domain/game_id.js';
 import { ScoreRecord, type ScoreRecordData } from '../../src/domain/score_record.js';
 
 export const ScoreMother = {
+  username: 'neon_player',
   playerId: 'user-001',
 
   query(overrides: Partial<LeaderboardQuery> = {}): LeaderboardQuery {

@@ -1,12 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import request, { type Response } from 'supertest';
 import { expect } from 'vitest';
 
 import { createApp } from '../../src/app.js';
 import { ConflictError } from '../../src/application/auth_errors.js';
-import type { AuthRequest } from '../../src/application/models/auth_request.js';
-import { User } from '../../src/domain/user.js';
+import type { RegisterUserRequest } from '../../src/application/models/register_user_request.js';
+import type { User } from '../../src/domain/user.js';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { PostgresUserRepository } from '../../src/infrastructure/persistence/postgres_user_repository.js';
 import { Argon2PasswordHasher } from '../../src/infrastructure/security/argon2_password_hasher.js';
@@ -23,9 +22,10 @@ export class AuthPostgresApiTest {
   private readUsers!: PostgresUserRepository;
   private hasher!: Argon2PasswordHasher;
   private tokens!: JwtTokenProvider;
-  private credentials!: AuthRequest;
+  private credentials!: RegisterUserRequest;
   private registeredResponse!: Response;
   private loginResponse!: Response;
+  private competingWrites!: PromiseSettledResult<User>[];
   private savedUser: User | null = null;
 
   given_postgres_connection(connectionString: string): void {
@@ -63,7 +63,7 @@ export class AuthPostgresApiTest {
       }),
     )
       .post('/auth/login')
-      .send(this.credentials)
+      .send({ email: this.credentials.email, password: this.credentials.password })
       .expect(200);
     this.savedUser = await this.readUsers.findByEmail(this.credentials.email);
   }
@@ -75,18 +75,34 @@ export class AuthPostgresApiTest {
     expect(this.savedUser).toMatchObject({
       id: this.registeredResponse.body.data.userId,
       email: this.credentials.email,
+      username: this.credentials.username,
       passwordHash: expect.stringMatching(/^\$argon2id\$/),
       createdAt: expect.any(Date),
     });
-    const duplicate = new User(
-      randomUUID(),
-      this.credentials.email,
-      await this.hasher.hash(this.credentials.password),
-      new Date(),
-    );
+    expect(this.loginResponse.body.data.username).toBe(this.credentials.username);
+    const candidate = AuthMother.uniqueHttpCredentials();
+    const duplicate = AuthMother.user({ ...candidate, id: AuthMother.uuid(), email: this.credentials.email });
     await expect(this.readUsers.save(duplicate)).rejects.toBeInstanceOf(
       ConflictError,
     );
+  }
+
+  async when_saving_the_same_username_on_two_connections(): Promise<void> {
+    const left = AuthMother.uniqueHttpCredentials();
+    const right = AuthMother.uniqueHttpCredentials();
+    const first = AuthMother.user({ ...left, id: AuthMother.uuid() });
+    const second = AuthMother.user({ ...right, id: AuthMother.uuid(), username: first.username });
+    this.competingWrites = await Promise.allSettled([
+      this.writeUsers.save(first),
+      this.readUsers.save(second),
+    ]);
+  }
+
+  then_should_report_one_username_conflict(): void {
+    expect(this.competingWrites.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    const rejected = this.competingWrites.find((result) => result.status === 'rejected');
+    expect(rejected?.reason).toBeInstanceOf(ConflictError);
+    expect(rejected?.reason.message).toBe('Username already registered');
   }
 
   async dispose(): Promise<void> {

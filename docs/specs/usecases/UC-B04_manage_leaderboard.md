@@ -2,8 +2,8 @@
 
 - **ID:** `UC-B04`
 - **HTTP Endpoints:** `POST /leaderboard` *(JWT Bearer Required)* & `GET /leaderboard?gameId=<GameId>[&levelId=...]` *(Public)*
-- **Linked Requirements:** `FR-048`, `NFR-004`, `NFR-007`, `NFR-010`, `C-013`
-- **Primary Entities:** `SubmitScoreUseCase`, `GetLeaderboardUseCase`, `RankingController`, `ScoreRecord`, `LeaderboardQuery`, `IScoreRepository`, `PostgresScoreRepository`
+- **Linked Requirements:** `FR-048`, `FR-054`, `NFR-004`, `NFR-007`, `NFR-010`, `C-013`
+- **Primary Entities:** `SubmitScoreUseCase`, `GetLeaderboardUseCase`, `RankingController`, `ScoreRecord`, `LeaderboardEntry`, `LeaderboardQuery`, `IScoreRepository`, `PostgresScoreRepository`
 - **Actor:** Player Client (Authenticated for `POST`, Public for `GET`)
 
 ## Preconditions
@@ -20,7 +20,8 @@
 1. `RankingController.getLeaderboard` validates query `{ gameId, levelId? }`.
 2. `GetLeaderboardUseCase.execute({ gameId, levelId })` validates `isGameId(gameId)` and optional `isScoreLevelId(levelId)`, then queries `IScoreRepository.query(gameId, levelId)`.
 3. The repository returns up to `leaderboardLimit` (`100`) entries ordered deterministically by `score DESC, achievedAt ASC, id ASC`.
-4. `RankingController` responds `200 OK` with `{ success: true, data: scores, message: "Leaderboard retrieved" }`.
+4. The repository projects the current `User.username` through the score relation in a batched read. It does not return email or password hash.
+5. `RankingController` responds `200 OK` with `{ success: true, data: leaderboardEntries, message: "Leaderboard retrieved" }`.
 
 ## Alternative Flows
 - **A1 (Game-Wide vs. Level-Scoped Ranking):** Omitting `levelId` returns top submissions across the entire `gameId`; providing `levelId` filters to exact `levelId` matches.

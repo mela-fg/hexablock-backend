@@ -2,7 +2,6 @@ import request, { type Response } from 'supertest';
 import { expect } from 'vitest';
 
 import { createApp } from '../../src/app.js';
-import type { GameId } from '../../src/domain/game_id.js';
 import { JwtTokenProvider } from '../../src/infrastructure/security/jwt_token_provider.js';
 import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
 import { InMemoryScoreRepository } from '../doubles/in_memory_score_repository.js';
@@ -13,7 +12,7 @@ import { ScoreMother } from '../mothers/score_mother.js';
 
 export class RankingControllerApiTest {
   private readonly tokens = new JwtTokenProvider(AuthMother.jwtSecret(), 3600);
-  private readonly scores = new InMemoryScoreRepository();
+  private readonly scores = new InMemoryScoreRepository(new Map([[ScoreMother.playerId, ScoreMother.username]]));
   private readonly app = createApp({
     scores: this.scores,
     users: new InMemoryUserRepository(),
@@ -44,7 +43,7 @@ export class RankingControllerApiTest {
     this.response = await request(this.app).get('/leaderboard').query({ gameId });
   }
 
-  async then_should_save_score_with_server_metadata(): Promise<void> {
+  then_should_save_score_with_server_metadata(): void {
     expect(this.response.status).toBe(201);
     expect(this.response.body).toEqual({
       success: true,
@@ -60,7 +59,7 @@ export class RankingControllerApiTest {
     });
     expect(this.response.body.data.achievedAt).not.toBe(ScoreMother.forgedMetadata().achievedAt);
 
-    const savedScores = await this.scores.query(this.submittedGame as GameId);
+    const savedScores = this.scores.all();
     expect(savedScores).toHaveLength(1);
     expect(savedScores[0]).toMatchObject({
       id: this.response.body.data.id,
@@ -68,6 +67,24 @@ export class RankingControllerApiTest {
       gameId: this.submittedGame,
       score: ScoreMother.body().score,
       achievedAt: new Date(this.response.body.data.achievedAt),
+    });
+  }
+
+  async given_ranked_submission(): Promise<void> {
+    await this.scores.save(ScoreMother.record());
+  }
+
+  then_should_return_public_username(): void {
+    expect(this.response.status).toBe(200);
+    const score = ScoreMother.record();
+    expect(this.response.body).toEqual({
+      success: true,
+      data: [{
+        id: score.id, userId: score.userId, username: ScoreMother.username,
+        gameId: score.gameId, levelId: score.levelId ?? null,
+        score: score.score, achievedAt: score.achievedAt.toISOString(),
+      }],
+      message: 'Leaderboard retrieved',
     });
   }
 

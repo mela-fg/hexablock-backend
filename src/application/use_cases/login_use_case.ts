@@ -63,6 +63,7 @@ export class LoginUseCase
     return {
       userId: user.id,
       email: user.email,
+      username: user.username,
       accessToken,
     };
   }

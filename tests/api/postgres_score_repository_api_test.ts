@@ -17,6 +17,7 @@ export class PostgresScoreRepositoryApiTest {
   private apps!: ReturnType<typeof createApp>[];
   private authorization!: string;
   private userId!: string;
+  private username!: string;
   private readonly levelId = randomUUID();
   private expectedFirstIds!: string[];
   private submission!: Response;
@@ -44,6 +45,7 @@ export class PostgresScoreRepositoryApiTest {
     const registered = await request(this.apps[0]).post('/auth/register')
       .send(AuthMother.uniqueHttpCredentials()).expect(201);
     this.userId = registered.body.data.userId;
+    this.username = registered.body.data.username;
     this.authorization = `Bearer ${registered.body.data.accessToken}`;
 
     const { rows, expectedFirstIds } = ScoreMother.rankedCandidates(this.userId, this.levelId);
@@ -72,12 +74,15 @@ export class PostgresScoreRepositoryApiTest {
     expect(submitted).toMatchObject({ userId: this.userId, levelId: this.levelId, score: 3_100_000_000 });
     expect(this.ranked.status).toBe(200);
     expect(this.ranked.body.data).toHaveLength(100);
-    expect(this.ranked.body.data[0]).toEqual(submitted);
+    const rankedSubmission = { ...submitted, username: this.username };
+    expect(this.ranked.body.data[0]).toEqual(rankedSubmission);
+    expect(this.ranked.body.data.every((entry: Record<string, unknown>) =>
+      entry.username === this.username && !('email' in entry) && !('passwordHash' in entry))).toBe(true);
     expect(this.ranked.body.data.slice(1, 4).map(({ id }: { id: string }) => id)).toEqual(this.expectedFirstIds);
     expect(this.ranked.body.data.every(({ levelId }: { levelId: string }) => levelId === this.levelId)).toBe(true);
     expect(this.global.status).toBe(200);
     expect(this.global.body.data).toHaveLength(100);
-    expect(this.global.body.data).toContainEqual(submitted);
+    expect(this.global.body.data).toContainEqual(rankedSubmission);
     expect(this.global.body.data).toContainEqual(expect.objectContaining({
       score: 3_000_000_001,
       levelId: expect.not.stringMatching(this.levelId),
