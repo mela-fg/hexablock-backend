@@ -150,6 +150,12 @@ The entries below draw on the available conversation and verification logs. Inde
 - **Verification:** Guardrails, typecheck, build, and 113 Vitest tests passed. Five database-dependent tests were skipped. Updated unit and HTTP assertions cover usernames and the public response shape. The PostgreSQL integration assertions were updated for a future isolated run.
 - **Limitations:** No live PostgreSQL query or end-to-end mobile test was executed in this pass.
 
+### Entry 17 — Render + Neon Production Deployment Blueprint Fixes & Live Verification
+- **Tool:** Antigravity (Gemini)
+- **Objective and prompt (faithful paraphrase):** Prepare and verify cloud deployment on Render + Neon PostgreSQL: pull latest `main`, apply the Render Blueprint fixes in `render.yaml`, link the Neon project via Neon CLI, and verify live production endpoints and mobile integration.
+- **Results:** Pinned `NODE_VERSION: "22.18.0"` and added `--prod=false` to `pnpm install` in `render.yaml` (`63151fe`, merged in PR #12) so `typescript`, `prisma`, and `tsx` remain available during Render builds, migrations, and seeding; linked Neon project `silent-waterfall-47982384` (later cleaned local `neon.ts`/`.neon` artifacts from the repo); verified live cloud deployment at `https://hexablock-backend-ugom.onrender.com` (`/health`, `/docs`, 15 `hexa-fit` levels, 12 `hexa-sort` levels) and synchronized `README.md` and `AI_USAGE.md`.
+- **Verification:** `pnpm typecheck`, `pnpm test` (`18` unit/API suites / `106` tests passed, `4` opt-in PostgreSQL suites skipped), `pnpm build`, and live HTTP verification against Render + Neon all passed; end-to-end Android client integration verified with `v0.1.0`.
+
 ---
 
 ## 3. Critical Evaluation
@@ -159,5 +165,5 @@ The entries below draw on the available conversation and verification logs. Inde
   1. *CI failures on initial push:* Generated workflow assumed `pnpm-lock.yaml` existed for caching and lacked `esbuild` approval; fixed in commits `1bf8979` and `7b7ad48`.
   2. *Incomplete backend UML vs. Section 5.2:* Initial `backend_rest.mmd` omitted level creation/update (`UpsertLevelUseCase`), level listing (`ListLevelsUseCase`), `GetProgressUseCase`, `SubmitScoreUseCase`, completed-level/star fields on `ProgressRecord`, `IPasswordHasher`/`ITokenProvider`, AOP decorators, and a Clean Architecture layer diagram. Fixed in the updated UML suite.
   3. *Documentation compliance gaps:* Initial `README.md` was written in Spanish and missing mandatory sections; `AI_USAGE.md` was placed in `docs/` instead of the root and lacked prompt logs and critical evaluation. All corrected in this pass.
-- **Remaining limitations:** Client-submitted scores lack cryptographic verification. The level definition JSON schema still needs to be agreed with the Flutter team, and end-to-end HTTP integration between Flutter and the backend remains pending.
+- **Remaining limitations:** Client-submitted scores lack cryptographic verification. (The shared generic level catalog schema and live end-to-end HTTP integration between Flutter and the Render/Neon backend are now implemented and verified.)
 - **Team Reflection on Productivity & Code Quality:** AI enabled rapid bootstrapping of a clean `createApp()` Express 5 + TypeScript + Vitest setup without coupling business logic to HTTP listeners. Pairing AI generation with specification-driven audits and automated CI checks ensured that missing API contracts and compliance requirements were caught early.
