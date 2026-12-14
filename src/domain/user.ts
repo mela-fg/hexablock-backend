@@ -1,3 +1,4 @@
+import { normalizeUsername } from './username.js';
 
 /**
  * Domain model representing a registered user.
@@ -9,6 +10,7 @@ export class User {
   constructor(
     public readonly id: string,
     public readonly email: string,
+    public readonly username: string,
     public readonly passwordHash: string,
     public readonly createdAt: Date,
   ) {
@@ -18,6 +20,10 @@ export class User {
 
     if (!email.trim()) {
       throw new Error("User email is required");
+    }
+
+    if (normalizeUsername(username) !== username) {
+      throw new Error("Invalid canonical username");
     }
 
     if (!passwordHash.trim()) {

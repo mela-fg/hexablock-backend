@@ -16,7 +16,7 @@ describe('Authentication HTTP', () => {
 
     // When
     await api.when_registering(
-      AuthMother.httpCredentials({ email: ' PLAYER@Example.com ' }) as unknown as Record<string, unknown>,
+      AuthMother.httpCredentials({ email: ' PLAYER@Example.com ', username: ' Player_01 ' }) as unknown as Record<string, unknown>,
     );
 
     // Then
@@ -35,6 +35,8 @@ describe('Authentication HTTP', () => {
   });
 
   it.each([
+    // UC-B01 / FR-054
+    ...AuthMother.invalidUsernameRequests(),
     ['password_is_too_short', AuthMother.shortPasswordRequest()],
     ['email_is_invalid', AuthMother.httpCredentials({ email: 'invalid-email' })],
   ])('should_return_bad_request_when_%s', async (_condition, payload) => {
@@ -46,6 +48,20 @@ describe('Authentication HTTP', () => {
 
     // Then
     api.then_should_return_error(400, 'Invalid registration data');
+  });
+
+  // UC-B01 / FR-054
+  it('should_return_conflict_when_username_differs_only_by_case', async () => {
+    // Given
+    await api.given_existing_registered_user();
+
+    // When
+    await api.when_registering(AuthMother.httpCredentials({
+      email: 'other@example.com', username: ' PLAYER_01 ',
+    }));
+
+    // Then
+    api.then_should_return_error(409, 'Username already registered');
   });
 
   it('should_return_bad_request_when_json_is_malformed', async () => {
@@ -64,7 +80,7 @@ describe('Authentication HTTP', () => {
     await api.given_existing_registered_user();
 
     // When
-    await api.when_logging_in(AuthMother.httpCredentials());
+    await api.when_logging_in(AuthMother.loginCredentials());
 
     // Then
     api.then_should_return_logged_in_session_and_log();
@@ -89,7 +105,7 @@ describe('Authentication HTTP', () => {
     api.given_failing_user_repository();
 
     // When
-    await api.when_logging_in(AuthMother.httpCredentials());
+    await api.when_logging_in(AuthMother.loginCredentials());
 
     // Then
     api.then_should_log_error_and_mask_internal_details();

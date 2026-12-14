@@ -15,8 +15,10 @@ export interface IUserRepository {
    */
   findByEmail(email: string): Promise<User | null>;
 
+  findByUsername(username: string): Promise<User | null>;
+
   /**
-   * Persists a user and returns the stored user.
+   * Persists a user and returns the stored user. Conflicts on email or username must be rejected.
    */
   save(user: User): Promise<User>;
 }

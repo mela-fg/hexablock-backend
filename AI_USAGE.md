@@ -134,6 +134,22 @@ The entries below draw on the available conversation and verification logs. Inde
 - **Results:** Separated `tests/unit/` (16 fast, isolated suites, 103 tests) from `tests/integration/` (5 suites: local `swagger-ui-dist` disk asset serving + 4 env-gated PostgreSQL/Prisma suites), added `vitest.config.ts` and `test:unit` / `test:integration` scripts, consolidated shared test doubles under `tests/doubles/` (`InMemoryUserRepository`, `InMemoryProgressRepository`, `InMemoryScoreRepository`, `InMemoryLevelRepository`, `FakePasswordHasher`, `FakeTokenProvider`, `SpyLogger`), replaced `vi.fn()` mock call-count checks on managed collaborators with state-based fake assertions, isolated `Argon2PasswordHasher` into its own focused unit suite (`tests/unit/argon2_password_hasher.test.ts`), and synced spec/README test paths.
 - **Verification:** `node .agents/scripts/check_guardrails.mjs` passed across 101 TypeScript files and 21 test suites (`0` errors); `tsc --noEmit -p tsconfig.test.json` and `tsc -p tsconfig.json` passed (`0` errors); `vitest run tests/unit` passed `103/103` tests in `4.17s` (more than 2x faster than the prior `8.61s` run), and full `vitest run` passed `104` tests with `4` skipped PostgreSQL integrations.
 
+### Entry 15 — FR-054 Required Unique Username
+- **Tool:** OpenAI Codex.
+- **Objective:** Add a required, case-insensitive unique username to account registration and return it in both authentication responses.
+- **Prompt (faithful paraphrase):** Implement FR-054 only in the backend, keep email/password login and UUID identity, prepare an additive migration for existing users, and verify the change without deploying migrations or using the real database.
+- **Results:** Updated the backend specifications, auth domain and adapters, OpenAPI, test coverage, UML and README. The pending migration allocates deterministic usernames for existing UUIDs before enforcing the canonical format and unique index.
+- **Human involvement:** The user supplied the contract and reserved migration deployment and Git operations for human review.
+- **Verification:** Local guardrails, typecheck, and build passed. Vitest reported 112 passing tests and five PostgreSQL cases skipped. Mermaid CLI regenerated the three SVG diagrams.
+- **Limitations:** The migration and the PostgreSQL concurrency case were not executed. Flutter integration with the changed registration contract remains unverified.
+
+### Entry 16 — FR-054 Public Leaderboard Usernames
+- **Tool:** OpenAI Codex.
+- **Objective and prompt (faithful paraphrase):** Return each player's current username in public rankings using the existing score-to-user relation, while preserving identifiers, filters, ordering, and score submissions.
+- **Results:** Added an application read model, a batched Prisma relation projection of username, and an explicit HTTP and OpenAPI ranking contract. The user asked to keep both repositories local for audit and ruled out migrations and database changes.
+- **Verification:** Guardrails, typecheck, build, and 113 Vitest tests passed. Five database-dependent tests were skipped. Updated unit and HTTP assertions cover usernames and the public response shape. The PostgreSQL integration assertions were updated for a future isolated run.
+- **Limitations:** No live PostgreSQL query or end-to-end mobile test was executed in this pass.
+
 ---
 
 ## 3. Critical Evaluation

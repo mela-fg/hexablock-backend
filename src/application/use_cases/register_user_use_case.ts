@@ -1,9 +1,10 @@
 import { ConflictError, ValidationError } from "../auth_errors.js";
 
+import { normalizeUsername } from "../../domain/username.js";
 import { User } from "../../domain/user.js";
 
 import type { IUseCase } from "../i_use_case.js";
-import type { AuthRequest } from "../models/auth_request.js";
+import type { RegisterUserRequest } from "../models/register_user_request.js";
 import type { AuthResponse } from "../models/auth_response.js";
 import type { IUserRepository } from "../ports/i_user_repository.js";
 import type { IPasswordHasher } from "../ports/i_password_hasher.js";
@@ -13,7 +14,7 @@ import type { ITokenProvider } from "../ports/i_token_provider.js";
  * Application service responsible for registering users.
  */
 export class RegisterUserUseCase
-  implements IUseCase<AuthRequest, AuthResponse>
+  implements IUseCase<RegisterUserRequest, AuthResponse>
 {
   constructor(
     private readonly users: IUserRepository,
@@ -24,7 +25,7 @@ export class RegisterUserUseCase
   ) {}
 
   async execute(
-    request: AuthRequest,
+    request: RegisterUserRequest,
   ): Promise<AuthResponse> {
     // 1. Normalize user email.
     const email = request.email.trim().toLowerCase();
@@ -38,11 +39,20 @@ export class RegisterUserUseCase
       throw new ValidationError("Password must contain at least 8 characters");
     }
 
+    const username = normalizeUsername(request.username);
+    if (username === null) {
+      throw new ValidationError("Invalid username");
+    }
+
     // 3. Check whether the email is already registered.
     const existingUser = await this.users.findByEmail(email);
 
     if (existingUser !== null) {
       throw new ConflictError("Email already registered");
+    }
+
+    if (await this.users.findByUsername(username)) {
+      throw new ConflictError("Username already registered");
     }
 
     // 4. Hash the password.
@@ -52,6 +62,7 @@ export class RegisterUserUseCase
     const user = new User(
       this.generateId(),
       email,
+      username,
       passwordHash,
       this.currentDate(),
     );
@@ -68,6 +79,7 @@ export class RegisterUserUseCase
     return {
       userId: savedUser.id,
       email: savedUser.email,
+      username: savedUser.username,
       accessToken,
     };
   }

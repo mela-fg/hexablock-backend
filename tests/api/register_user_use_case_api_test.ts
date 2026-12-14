@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import type { AuthRequest } from '../../src/application/models/auth_request.js';
+import type { RegisterUserRequest } from '../../src/application/models/register_user_request.js';
 import type { AuthResponse } from '../../src/application/models/auth_response.js';
 import { RegisterUserUseCase } from '../../src/application/use_cases/register_user_use_case.js';
 import { FakePasswordHasher } from '../doubles/fake_password_hasher.js';
@@ -17,7 +17,7 @@ export class RegisterUserUseCaseApiTest {
   private passwordHasher!: FakePasswordHasher;
   private tokenProvider!: FakeTokenProvider;
   private useCase!: RegisterUserUseCase;
-  private requestPayload!: AuthRequest;
+  private requestPayload!: RegisterUserRequest;
   private execution!: Promise<AuthResponse>;
 
   private setupDependencies(): void {
@@ -35,25 +35,25 @@ export class RegisterUserUseCaseApiTest {
 
   given_valid_registration_request(): void {
     this.setupDependencies();
-    this.requestPayload = AuthMother.validRequest();
+    this.requestPayload = AuthMother.registrationRequest({ username: ' PLAYER_01 ' });
   }
 
   async given_existing_registered_email(): Promise<void> {
     this.setupDependencies();
     await this.userRepository.save(AuthMother.user({ id: 'existing-001' }));
-    this.requestPayload = AuthMother.validRequest({
+    this.requestPayload = AuthMother.registrationRequest({
       email: AuthMother.defaultEmail,
     });
   }
 
   given_short_password_request(): void {
     this.setupDependencies();
-    this.requestPayload = AuthMother.shortPasswordRequest();
+    this.requestPayload = AuthMother.registrationRequest({ password: '123' });
   }
 
   given_blank_email_request(): void {
     this.setupDependencies();
-    this.requestPayload = AuthMother.blankEmailRequest();
+    this.requestPayload = AuthMother.registrationRequest({ email: ' ' });
   }
 
   when_executing(): void {
@@ -62,6 +62,7 @@ export class RegisterUserUseCaseApiTest {
 
   async then_should_register_normalized_user_without_hash(): Promise<void> {
     const result = await this.execution;
+    expect(result.username).toBe(AuthMother.defaultUsername);
     expect(result.email).toBe('player@example.com');
     expect(result.userId).toBe('user-001');
     expect(this.tokenProvider.verify(result.accessToken)).toEqual({
@@ -73,6 +74,7 @@ export class RegisterUserUseCaseApiTest {
     expect(storedUser).not.toBeNull();
     expect(storedUser?.id).toBe('user-001');
     expect(storedUser?.email).toBe('player@example.com');
+    expect(storedUser?.username).toBe(AuthMother.defaultUsername);
     expect(storedUser?.createdAt).toEqual(RegisterUserUseCaseApiTest.fixedNow);
     expect(storedUser?.passwordHash).not.toBe(this.requestPayload.password);
     await expect(

@@ -1,3 +1,4 @@
+import type { LeaderboardEntry } from '../../application/models/leaderboard_entry.js';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ function toScoreData({ id, userId, gameId, levelId, score, achievedAt }: ScoreRe
 export class RankingController {
   constructor(
     private readonly submit: IUseCase<ScoreRecord, ScoreRecord>,
-    private readonly leaderboard: IUseCase<LeaderboardQuery, ScoreRecord[]>,
+    private readonly leaderboard: IUseCase<LeaderboardQuery, LeaderboardEntry[]>,
   ) {}
 
   submitScore = async (request: Request, response: Response): Promise<void> => {
@@ -42,6 +43,6 @@ export class RankingController {
     if (!query.success) throw new ValidationError('Invalid leaderboard query');
 
     const scores = await this.leaderboard.execute(query.data);
-    response.status(200).json({ success: true, data: scores.map(toScoreData), message: 'Leaderboard retrieved' });
+    response.status(200).json({ success: true, data: scores.map(({ record, username }) => ({ ...toScoreData(record), username })), message: 'Leaderboard retrieved' });
   };
 }

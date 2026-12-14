@@ -1,3 +1,4 @@
+import type { LeaderboardEntry } from '../../application/models/leaderboard_entry.js';
 import { leaderboardLimit, type IScoreRepository } from '../../application/ports/i_score_repository.js';
 import { isGameId, type GameId } from '../../domain/game_id.js';
 import { ScoreRecord } from '../../domain/score_record.js';
@@ -19,12 +20,13 @@ export class PostgresScoreRepository implements IScoreRepository {
     return toDomain(row);
   }
 
-  async query(gameId: GameId, levelId?: string): Promise<ScoreRecord[]> {
+  async query(gameId: GameId, levelId?: string): Promise<LeaderboardEntry[]> {
     const rows = await this.prisma.playerScore.findMany({
       where: levelId === undefined ? { gameId } : { gameId, levelId },
       orderBy: [{ score: 'desc' }, { achievedAt: 'asc' }, { id: 'asc' }],
       take: leaderboardLimit,
+      include: { user: { select: { username: true } } },
     });
-    return rows.map(toDomain);
+    return rows.map((row) => ({ record: toDomain(row), username: row.user.username }));
   }
 }

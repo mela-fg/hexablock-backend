@@ -3,16 +3,16 @@ import { expect } from 'vitest';
 import type { LeaderboardQuery } from '../../src/application/models/leaderboard_query.js';
 import { GetLeaderboardUseCase } from '../../src/application/use_cases/get_leaderboard_use_case.js';
 import { GameId } from '../../src/domain/game_id.js';
-import type { ScoreRecord } from '../../src/domain/score_record.js';
+import type { LeaderboardEntry } from '../../src/application/models/leaderboard_entry.js';
 import { InMemoryScoreRepository } from '../doubles/in_memory_score_repository.js';
 import { ScoreMother } from '../mothers/score_mother.js';
 
 export class GetLeaderboardUseCaseApiTest {
-  private readonly repository = new InMemoryScoreRepository();
+  private readonly repository = new InMemoryScoreRepository(new Map([[ScoreMother.playerId, ScoreMother.username]]));
   private readonly useCase = new GetLeaderboardUseCase(this.repository);
   private input!: LeaderboardQuery;
-  private expectedRecords!: ScoreRecord[];
-  private execution!: Promise<ScoreRecord[]>;
+  private expectedRecords!: LeaderboardEntry[];
+  private execution!: Promise<LeaderboardEntry[]>;
 
   async given_ranked_scores(levelId?: string): Promise<void> {
     this.input = ScoreMother.query({ levelId });
@@ -45,9 +45,8 @@ export class GetLeaderboardUseCaseApiTest {
       await this.repository.save(record);
     }
 
-    this.expectedRecords = levelId === undefined
-      ? [levelOneTop, levelFree, levelTwo]
-      : [levelOneTop];
+    const records = levelId === undefined ? [levelOneTop, levelFree, levelTwo] : [levelOneTop];
+    this.expectedRecords = records.map((record) => ({ record, username: ScoreMother.username }));
   }
 
   when_querying(overrides?: Partial<LeaderboardQuery>): void {

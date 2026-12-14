@@ -89,7 +89,7 @@ export class AuthHttpApiTest {
     this.bearerToken = AuthMother.tamperedJwt(condition, this.secret);
   }
 
-  async when_registering(payload: Record<string, unknown>): Promise<void> {
+  async when_registering(payload: object): Promise<void> {
     this.response = await request(this.app).post('/auth/register').send(payload);
   }
 
@@ -99,7 +99,7 @@ export class AuthHttpApiTest {
       request(this.app).post('/auth/register').send(creds),
       request(this.app)
         .post('/auth/register')
-        .send({ ...creds, email: creds.email.toUpperCase() }),
+        .send({ ...creds, email: creds.email.toUpperCase(), username: 'different_player' }),
     ]);
   }
 
@@ -130,6 +130,7 @@ export class AuthHttpApiTest {
       data: {
         userId: saved?.id,
         email: AuthMother.defaultEmail,
+        username: AuthMother.defaultUsername,
         accessToken: expect.any(String),
       },
     });
@@ -167,6 +168,7 @@ export class AuthHttpApiTest {
       data: {
         userId: this.registeredUserId,
         email: AuthMother.defaultEmail,
+        username: AuthMother.defaultUsername,
         accessToken: expect.any(String),
       },
     });

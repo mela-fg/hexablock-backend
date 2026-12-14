@@ -6,6 +6,8 @@ import { ValidationError } from "../../application/auth_errors.js";
 
 import type { IUseCase } from "../../application/i_use_case.js";
 
+import { normalizeUsername } from "../../domain/username.js";
+import type { RegisterUserRequest } from "../../application/models/register_user_request.js";
 import type { AuthRequest } from "../../application/models/auth_request.js";
 import type { AuthResponse } from "../../application/models/auth_response.js";
 
@@ -17,6 +19,12 @@ const emailSchema = z.string()
 
 const registerSchema = z.object({
   email: emailSchema,
+  username: z.string().transform((value, context) => {
+    const username = normalizeUsername(value);
+    if (username !== null) return username;
+    context.addIssue({ code: "custom", message: "Invalid username" });
+    return z.NEVER;
+  }),
   password: z.string().min(8).max(1024),
 });
 
@@ -33,7 +41,7 @@ const loginSchema = z.object({
 export class AuthController {
   constructor(
     private readonly registerUser: IUseCase<
-      AuthRequest,
+      RegisterUserRequest,
       AuthResponse
     >,
     private readonly loginUser: IUseCase<

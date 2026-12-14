@@ -54,6 +54,19 @@ describe('RankingController', () => {
     api.then_should_reject(400, 'Invalid score data');
   });
 
+  // UC-B04 / FR-054
+  it('should_return_only_public_player_fields_when_listing_scores', async () => {
+    // Given
+    const api = new RankingControllerApiTest();
+    await api.given_ranked_submission();
+
+    // When
+    await api.when_reading();
+
+    // Then
+    api.then_should_return_public_username();
+  });
+
   it('should_return_empty_list_when_public_leaderboard_has_no_scores', async () => {
     // Given
     const api = new RankingControllerApiTest();

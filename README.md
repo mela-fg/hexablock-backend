@@ -83,25 +83,27 @@ assets locally and keeps the token in memory for the page session.
 
 ## Authentication in Postman
 
-Send `Content-Type: application/json` to `POST http://localhost:3000/auth/register`
-and then to `POST http://localhost:3000/auth/login` with the same JSON body.
+Send `Content-Type: application/json` to `POST http://localhost:3000/auth/register`.
 
 ```json
 {
   "email": "player@example.com",
+  "username": "Player_01",
   "password": "example-password"
 }
 ```
 
-Registration returns 201 and login returns 200. Both return
-`{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "accessToken": "<jwt>" }, "message": "..." }`.
+Registration requires a username with 3 to 20 ASCII letters, digits, or underscores after trimming. The server stores lowercase and returns 409 if the canonical username is taken. Invalid or missing usernames return 400. Email remains unique.
+
+For `POST /auth/login`, send only `email` and `password`. Registration returns 201 and login returns 200. Both return
+`{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "username": "player_01", "accessToken": "<jwt>" }, "message": "..." }`.
 The Flutter credentials, session and gateway-port contracts were checked during
 authentication development. End-to-end HTTP integration with Flutter still needs
 verification. The backend enforces email syntax and an 8-character minimum for
 registration.
 
 Malformed input returns 400, invalid credentials or Bearer tokens return 401,
-duplicate emails return 409, and unexpected failures return 500. These responses
+duplicate emails or usernames return 409, and unexpected failures return 500. These responses
 use `success: false` and `data: null`. For protected routes, send
 `Authorization: Bearer <accessToken>`. The middleware assigns the verified JWT
 subject to `response.locals.userId`.
@@ -183,7 +185,10 @@ The server generates the UUID and timestamp. Omit `levelId` for a score without
 a level. The response represents an absent level as `null`.
 
 GET returns 200 with up to 100 score records in `data`, including an empty
-array when no scores match. A game-wide ranking includes level-specific and
+array when no scores match. Each ranking entry adds the current username via the
+score-to-user relation. The response retains the user ID for identity and exposes
+neither email nor password hash. Score submission responses keep their existing
+shape. A game-wide ranking includes level-specific and
 level-free scores. Each submission adds one entry. Scores sort descending,
 then by earliest `achievedAt`, then by ascending UUID. PostgreSQL indexes
 support both ranking queries. Invalid payloads or query parameters return 400.
@@ -332,6 +337,12 @@ pnpm start
 ```
 
 ---
+
+### FR-054 Migration
+
+The pending additive migration assigns existing users a deterministic username made of `u` and a 16-digit hexadecimal ordinal ordered by UUID. UUIDs, emails, credentials, and player data are preserved. The migration then enforces a non-null canonical format and a unique index. There is no default for future registrations.
+
+Coordinate the migration, backend deployment, and client rollout because registration now requires `username`. The migration takes a table lock and rewrites existing user rows, so review timing on a representative copy. This change did not execute migrations or seeders. Flutter registration and session integration with the new contract remains unverified.
 
 ## Running Tests
 

@@ -36,10 +36,15 @@ const count = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
 const gameId = ref('GameId');
 const nullable = (schema: Schema) => ({ anyOf: [schema, { type: 'null' }] });
 
+const username = { type: 'string', pattern: '^[a-z0-9_]{3,20}$' };
+const registrationUsername = {
+  type: 'string', pattern: '^\\s*[A-Za-z0-9_]{3,20}\\s*$',
+  description: 'Required. Trimmed and stored in lowercase. Usernames are unique ignoring case.',
+};
 const credentials = { email: 'player@example.com', password: 'example-password' };
 const userId = '018f00ad-2b94-4e81-98c8-138b1c6b159a';
 const timestamp = '2026-12-12T12:00:00.000Z';
-const session = { userId, email: credentials.email, accessToken: '<access-token>' };
+const session = { userId, email: credentials.email, username: 'player_01', accessToken: '<access-token>' };
 const progressInput = {
   gameId: GameId.hexaLines, bestScore: 120, completedLevels: ['level-1'], starsByLevel: { 'level-1': 3 },
 };
@@ -76,11 +81,22 @@ export const openApiSpec = {
     '/auth/register': {
       post: {
         tags: ['Authentication'], operationId: 'register', summary: 'Register a player', security: publicOperation,
-        requestBody: body('Registration', credentials),
+        requestBody: body('Registration', { ...credentials, username: 'Player_01' }),
         responses: {
           201: success('Player registered', ref('Session'), session, 'User registered successfully'),
           400: error('Invalid registration data', 'Invalid JSON body or credentials format'),
-          409: error('Email already registered'),
+          409: {
+            description: 'Email or username already registered',
+            content: {
+              'application/json': {
+                schema: ref('ErrorEnvelope'),
+                examples: {
+                  email: { value: { success: false, data: null, message: 'Email already registered' } },
+                  username: { value: { success: false, data: null, message: 'Username already registered' } },
+                },
+              },
+            },
+          },
           500: unexpected,
         },
       },
@@ -143,7 +159,7 @@ export const openApiSpec = {
         }],
         responses: {
           200: success('Ranked submissions; an empty ranking returns []',
-            { ...array(ref('Score')), maxItems: leaderboardLimit }, [score], 'Leaderboard retrieved'),
+            { ...array(ref('LeaderboardEntry')), maxItems: leaderboardLimit }, [{ ...score, username: session.username }], 'Leaderboard retrieved'),
           400: error('Invalid leaderboard query'),
           500: unexpected,
         },
@@ -196,13 +212,17 @@ export const openApiSpec = {
       GameId: { type: 'string', enum: Object.values(GameId) },
       ErrorEnvelope: object({ success: { const: false }, data: { type: 'null' }, message: text }),
       Health: object({ service: { const: 'hexablock-api' }, status: { const: 'ok' } }),
-      Registration: object({ email, password: { ...text, format: 'password', minLength: 8, maxLength: 1024 } }),
+      Registration: object({ email, username: registrationUsername, password: { ...text, format: 'password', minLength: 8, maxLength: 1024 } }),
       Login: object({ email, password: { ...text, format: 'password', minLength: 1, maxLength: 1024 } }),
-      Session: object({ userId: uuid, email, accessToken: text }),
+      Session: object({ userId: uuid, email, username, accessToken: text }),
       ProgressUpdate: object(progressFields),
       Progress: object({ ...progressFields, userId: uuid, updatedAt: dateTime }),
       ScoreSubmission: object({ gameId, levelId, score: count }, ['gameId', 'score']),
       Score: object({ id: uuid, userId: uuid, gameId, levelId: nullable(levelId), score: count, achievedAt: dateTime }),
+      LeaderboardEntry: {
+        allOf: [ref('Score'), object({ username })],
+        description: 'Ranking submission with the current username. The user ID identifies the player.',
+      },
       Level: object({
         gameId, levelId, version: { ...count, minimum: 1 },
         definition: { type: 'object', additionalProperties: true, description: 'Variant-specific JSON interpreted by the game engine.' },

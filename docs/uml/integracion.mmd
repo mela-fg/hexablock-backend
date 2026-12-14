@@ -6,7 +6,7 @@ flowchart TB
   end
 
   subgraph API["Express 5 REST API"]
-    PUBLIC["Public JSON<br/>GET /health<br/>POST /auth/register and /auth/login<br/>GET /leaderboard<br/>GET /levels and /levels/:id"]
+    PUBLIC["Public JSON<br/>GET /health<br/>POST /auth/register with username<br/>POST /auth/login with email and password<br/>GET /leaderboard with usernames<br/>GET /levels and /levels/:id"]
     PROTECTED["Bearer JWT<br/>GET and PUT /progress<br/>POST /leaderboard"]
     DOCS["Public reference<br/>GET /docs and /openapi.json"]
     AUTH["AuthMiddleware: verifies JWT subject"]

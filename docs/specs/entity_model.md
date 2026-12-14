@@ -13,6 +13,7 @@ erDiagram
     User {
         uuid id PK
         string email UK
+        string username UK
         string passwordHash
         timestamptz createdAt
     }
@@ -53,7 +54,7 @@ erDiagram
 | Domain Entity (`src/domain/`) | Prisma Model (`prisma/schema.prisma`) | Linked FR / C | Definition, Fields & Invariants |
 | :--- | :--- | :--- | :--- |
 | **`GameId`** (`game_id.ts`) | `gameId: String` | `FR-047`–`FR-050`, `C-013` | Closed union of canonical variant slugs: `'hexa-lines' \| 'hexa-fit' \| 'hexa-sort' \| 'hexa-merge'`. Validated via `isGameId(value)`. Mandatory dimension across progress, scores, and levels. |
-| **`User`** (`user.ts`) | `User` | `FR-045`, `FR-046`, `NFR-007` | Registered account (`id: UUID`, unique `email`, Argon2 `passwordHash`, `createdAt`). All fields must be non-blank and `createdAt` must be a valid `Date`. Zero Express/Prisma/JWT imports. |
+| **`User`** (`user.ts`) | `User` | `FR-045`, `FR-046`, `FR-054`, `NFR-007` | Registered account (`id: UUID`, unique `email`, unique lowercase ASCII `username`, Argon2 `passwordHash`, `createdAt`). All fields must be non-blank and `createdAt` must be a valid `Date`. Zero Express/Prisma/JWT imports. |
 | **`ProgressRecord`** (`progress_record.ts`) | `PlayerProgress` (`@@id([userId, gameId])`) | `FR-047`, `C-013` | Per-user, per-variant progress (`userId`, `gameId`, non-negative integer `bestScore`, deduplicated frozen `completedLevels: readonly string[]`, frozen `starsByLevel: Readonly<Record<string, number>>`, `updatedAt`). Provides **`merge(incoming)`**: keeps `max(bestScore)`, unions `completedLevels`, keeps per-level `max(stars)`, and keeps `max(updatedAt)`. |
 | **`ScoreRecord`** (`score_record.ts`) | `PlayerScore` | `FR-048`, `C-013` | Immutable leaderboard submission (`id: UUID`, `userId`, `gameId`, optional non-blank `levelId` without NUL bytes, non-negative integer `score`, `achievedAt`). Indexed by `(gameId, score DESC, achievedAt, id)` and `(gameId, levelId, score DESC, achievedAt, id)` for deterministic tie-breaking. |
 | **`LevelRecord`** (`level_record.ts`) | `GameLevel` (`@@id([gameId, levelId])`) | `FR-049`, `FR-050`, `NFR-008`, `C-012` | Variant-agnostic level envelope (`gameId`, non-blank `levelId`, positive integer `version`, deep-frozen JSON object `definition: LevelDefinition`). Rejects cyclic objects, `Symbol` keys, non-finite numbers, and invalid UTF-16 surrogates / NUL bytes. |
@@ -77,6 +78,6 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | **Variant Slug** | `String gameId` | `GameId` union | Exact strings: `hexa-lines`, `hexa-fit`, `hexa-sort`, `hexa-merge`. |
 | **Player Progress** | `PlayerProgress` | `ProgressRecord` (`PlayerProgress` table) | `gameId`, `bestScore`, `completedLevels`, `starsByLevel` (backend adds `userId`, `updatedAt` and merges monotonically). |
-| **Leaderboard Entry / Score** | `ScoreSubmission`, `LeaderboardEntry` | `ScoreRecord` (`PlayerScore` table) | Scoped by `gameId` + optional `levelId`; ranked descending by `score`. |
+| **Leaderboard Entry / Score** | `ScoreSubmission`, `LeaderboardEntry` | `ScoreRecord` (`PlayerScore` table) | Scoped by `gameId` + optional `levelId`; ranked descending by `score`. The application `LeaderboardEntry` projects the current username from `User` without storing it in `PlayerScore`. |
 | **Level Blueprint** | `LevelDefinition<TPiece>` | `LevelRecord` (`GameLevel` table) | Backend stores opaque validated JSON `definition` + `version`; frontend parses into typed `BoardShape` + `List<TPiece>`. |
-| **Auth Session** | `AuthCredentials`, `AuthSession` | `AuthRequest`, `AuthResponse`, `User` | JWT Bearer token returned on `POST /auth/register` and `POST /auth/login`. |
+| **Auth Session** | `AuthCredentials`, `AuthSession` | `RegisterUserRequest`, `AuthRequest`, `AuthResponse`, `User` | Username and JWT Bearer token returned on `POST /auth/register` and `POST /auth/login`. |
