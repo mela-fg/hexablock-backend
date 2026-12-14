@@ -21,13 +21,14 @@
 - **Persistence and authentication:** Prisma 7 with its PostgreSQL driver adapter, Argon2id password hashes, and HS256 JWTs.
 - **API reference:** OpenAPI 3.1 JSON and self-hosted Swagger UI.
 
-### Current Implementation Status (2026-12-12)
+### Current Implementation Status (2026-12-13)
 - **Implemented & Verified in CI:** Express app factory ([src/app.ts](src/app.ts)), server entrypoint ([src/server.ts](src/server.ts)), `GET /health` endpoint, Supertest HTTP test ([tests/unit/health.test.ts](tests/unit/health.test.ts)), TypeScript typecheck, build, and GitHub Actions CI.
 - **Sprint 1:** Registration and login over HTTP, PostgreSQL user persistence, and reusable Bearer middleware.
 - **Sprint 2:** Authenticated progress sync and PostgreSQL persistence per user and game.
 - **Leaderboards:** Authenticated score submission and public rankings by game or level.
-- **Levels:** Public generic level reads and internal versioned writes.
+- **Levels:** Public generic level reads, internal versioned writes, and idempotent 27-level catalog seeder (15 Hexa Fit + 12 Hexa Sort).
 - **API documentation:** interactive Swagger UI and downloadable OpenAPI JSON.
+- **Cloud Production Deployment:** Live on Render + Neon PostgreSQL (`https://hexablock-backend-ugom.onrender.com`) with automated Prisma migrations, level seeding, and end-to-end Flutter Android integration.
 
 ---
 
@@ -98,9 +99,9 @@ Registration requires a username with 3 to 20 ASCII letters, digits, or undersco
 For `POST /auth/login`, send only `email` and `password`. Registration returns 201 and login returns 200. Both return
 `{ "success": true, "data": { "userId": "<uuid>", "email": "player@example.com", "username": "player_01", "accessToken": "<jwt>" }, "message": "..." }`.
 The Flutter credentials, session and gateway-port contracts were checked during
-authentication development. End-to-end HTTP integration with Flutter still needs
-verification. The backend enforces email syntax and an 8-character minimum for
-registration.
+authentication development, and live end-to-end HTTP integration with the Flutter
+Android client against Render and Neon PostgreSQL has been verified. The backend
+enforces email syntax and an 8-character minimum for registration.
 
 Malformed input returns 400, invalid credentials or Bearer tokens return 401,
 duplicate emails or usernames return 409, and unexpected failures return 500. These responses
@@ -319,15 +320,16 @@ level catalog, in that order. Use a fresh isolated PostgreSQL database for
 integration tests.
 
 ### Cloud Deployment (Render + Neon PostgreSQL)
-A ready-to-use Render Blueprint is provided in [render.yaml](render.yaml):
-1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its SSL connection string (`DATABASE_URL`).
-2. Connect the `hexablock-backend` repository on [Render](https://render.com) as a Blueprint (or Web Service using `render.yaml`).
+A ready-to-use Render Blueprint is provided in [render.yaml](render.yaml) (pinning `NODE_VERSION: "22.18.0"` and using `pnpm install --frozen-lockfile --prod=false` so `typescript`, `prisma`, and `tsx` remain available during build, migration, and seeding):
+1. Create a free PostgreSQL database on [Neon](https://neon.tech) and copy its **direct** (non-`-pooler`) SSL connection string (`DATABASE_URL`).
+2. Connect the `hexablock-backend` repository on [Render](https://render.com) as a Blueprint (auto-deploys on `main`).
 3. Set `DATABASE_URL` in Render's environment variables (`JWT_SECRET` is auto-generated).
-4. On boot, Render runs `prisma migrate deploy && pnpm seed:levels && pnpm start` and exposes automatic HTTPS at `https://<your-service>.onrender.com`.
-5. Build or run `hexablock-frontend` pointing to that URL:
-   ```bash
-   flutter run --dart-define=HEXABLOCK_API_BASE_URL=https://<your-service>.onrender.com
-   ```
+4. On boot, Render runs `pnpm exec prisma migrate deploy && pnpm seed:levels && pnpm start`.
+5. **Live Production Service:** `https://hexablock-backend-ugom.onrender.com`
+   - Health check: `https://hexablock-backend-ugom.onrender.com/health`
+   - Swagger UI: `https://hexablock-backend-ugom.onrender.com/docs`
+   - Seeded levels: `https://hexablock-backend-ugom.onrender.com/levels?gameId=hexa-fit` (15) & `hexa-sort` (12)
+6. `hexablock-frontend` now defaults to `https://hexablock-backend-ugom.onrender.com` (and can still be overridden with `--dart-define=HEXABLOCK_API_BASE_URL=...`).
 
 For production builds:
 
@@ -342,7 +344,7 @@ pnpm start
 
 The pending additive migration assigns existing users a deterministic username made of `u` and a 16-digit hexadecimal ordinal ordered by UUID. UUIDs, emails, credentials, and player data are preserved. The migration then enforces a non-null canonical format and a unique index. There is no default for future registrations.
 
-Coordinate the migration, backend deployment, and client rollout because registration now requires `username`. The migration takes a table lock and rewrites existing user rows, so review timing on a representative copy. This change did not execute migrations or seeders. Flutter registration and session integration with the new contract remains unverified.
+Coordinate the migration, backend deployment, and client rollout because registration now requires `username`. The migration takes a table lock and rewrites existing user rows, so review timing on a representative copy. Migrations, 27-level seeding, and live Flutter registration/session integration against Render and Neon PostgreSQL have since been deployed and verified.
 
 ## Running Tests
 
