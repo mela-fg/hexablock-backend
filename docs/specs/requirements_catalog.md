@@ -2,7 +2,7 @@
 
 > **Scope:** Decoupled Node.js / TypeScript REST API & PostgreSQL persistence service (`hexablock-backend`).
 > **Companion Catalog:** Mobile client & generic puzzle engine requirements (`FR-001`–`FR-044`, `FR-051`, `NFR-001`–`NFR-009`) live in `hexablock-frontend/docs/specs/requirements_catalog.md`.
-> **SSOT Traceability Convention:** `FR-###` / `NFR-###` / `C-###` → `docs/specs/usecases/UC-###.md` *(planned)* → `docs/specs/entity_model.md` *(planned)* & `docs/uml/*.mmd` → `src/` → `tests/`.
+> **SSOT Traceability Convention:** `FR-###` / `NFR-###` / `C-###` → `docs/specs/usecases/UC-###.md` → `docs/specs/entity_model.md` & `docs/uml/*.mmd` → `src/` → `tests/`.
 
 ---
 
@@ -19,7 +19,7 @@
 | **FR-049** | Backend / Content | The backend shall serve level definitions for level-based variants (Hexa Fit, Hexa Sort, and future variants) using a unified generic `LevelRecord` schema (`GET /levels?gameId=...`, `GET /levels/:id`). | Mandatory | Implemented | `UC-B05` · `ListLevelsUseCase`, `GetLevelUseCase`, `LevelController`, `PostgresLevelRepository` |
 | **FR-050** | Backend / Content | The backend shall allow creating and updating level definitions (`UpsertLevelUseCase` with monotonic `version` enforcement, unexposed to public player JWTs) without requiring a new release of the mobile application. | Mandatory | Implemented | `UC-B06` · `UpsertLevelUseCase`, `PostgresLevelRepository.upsert` |
 | **FR-052** | Backend / Ops | The backend shall expose a public health check endpoint (`GET /health`) returning service readiness status. | Mandatory | Implemented | `UC-B07` · `src/app.ts`, `tests/unit/health.test.ts` |
-| **FR-054** | Backend / Auth | Registration requires a unique username, trimmed and normalized to lowercase, with 3 to 20 ASCII letters, digits, or underscores. Invalid input returns 400; a duplicate returns 409. Registration and login return the username, and login uses email and password. Public leaderboard entries include the current username, alongside the player ID for identity. | Mandatory | Implemented locally | `UC-B01` / `UC-B02` / `UC-B04` / `RegisterUserUseCase` / `PostgresUserRepository` |
+| **FR-054** | Backend / Auth | Registration requires a unique username, trimmed and normalized to lowercase, with 3 to 20 ASCII letters, digits, or underscores. Invalid input returns 400; a duplicate returns 409. Registration and login return the username, and login uses email and password. Public leaderboard entries include the current username, alongside the player ID for identity. | Mandatory | Implemented | `UC-B01` / `UC-B02` / `UC-B04` / `RegisterUserUseCase` / `PostgresUserRepository` |
 
 ---
 
